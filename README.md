@@ -92,6 +92,8 @@ Guests never wait for a model. The first link builds the quiz if the building ha
 
 ### When the rules change
 
+On the front desk page, staff can check for rule changes, copy messages and mark them as sent. A scheduled job can use the same API.
+
 The update call needs a live Markdown page with a title and at least five rules under headings. If it cannot read one, it returns 502 `rules_unavailable`. Waiting messages stay as they are. Try again later.
 
 For each guest with a link, the app compares today's rules with the rules from their first quiz or their last sent update. If a rule moved or changed back before the guest got an update, there is no message for that rule.

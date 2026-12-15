@@ -33,6 +33,17 @@
   <div id="error" role="alert"></div>
 </header>
 <main id="reports" hidden>
+  <section id="updates" hidden>
+    <div class="top">
+      <div>
+        <h2>Rule updates</h2>
+        <p>Guests who already have their link get an update only if a rule that affects their stay changed.</p>
+      </div>
+      <button id="check">Check the rules page</button>
+    </div>
+    <p id="update-status" role="status"></p>
+    <div id="messages" aria-live="polite"></div>
+  </section>
   <section><h2>Guests</h2><div id="guests"></div></section>
   <section><h2>Most missed rules</h2><div id="missed"></div></section>
 </main>

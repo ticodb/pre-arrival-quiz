@@ -3,6 +3,7 @@ import { symbol } from './symbols.js'
 
 const select = find('select'), login = find('#login'), rebuild = find('#rebuild')
 const send = find('#send'), linkStatus = find('#link-status')
+const check = find('#check'), updateStatus = find('#update-status'), messages = find('#messages')
 let hasQuiz = false
 const request = (path, body) => api(path, body ? 'POST' : 'GET', body, sessionStorage.staffToken)
 const building = () => 'buildings/' + select.value
@@ -47,10 +48,55 @@ function missedQuestion(q) {
   return row
 }
 
+function updateRow({ id, reservation, message }) {
+  const row = element('div', '', 'update')
+  const actions = element('div')
+  const mark = button('Mark as sent', () => run('Marking as sent.', async () => {
+    await request('updates/' + id + '/sent', {})
+    row.remove()
+    return reservation + ': marked as sent.'
+  }, check))
+  const hint = element('p')
+  const copy = button('Copy message', async () => {
+    try {
+      await navigator.clipboard.writeText(message)
+      copy.textContent = 'Copied'
+      hint.textContent = ''
+    } catch {
+      copy.textContent = 'Copy message'
+      hint.textContent = 'Select the message and copy it manually.'
+    }
+  })
+  actions.append(mark, copy)
+  row.append(element('h3', reservation), ruleText(message), actions, hint)
+  return row
+}
+
+function showUpdates({ toSend, skipped }) {
+  messages.replaceChildren(...toSend.map(updateRow))
+  if (!skipped) return
+  if (!toSend.length) {
+    const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    messages.append(element('p', `Checked at ${time}. Nobody needs an update.`))
+  }
+  if (!skipped.length) return
+  const reasons = element('div', '', 'skipped')
+  for (const [reason, guests] of Map.groupBy(skipped, guest => guest.reason)) {
+    const who = guests.length > 4 ? guests.length + ' guests' : guests.map(g => g.reservation).join(', ')
+    const line = element('p')
+    line.append(element('strong', who), ': ' + reason[0].toLowerCase() + reason.slice(1))
+    reasons.append(line)
+  }
+  messages.append(reasons)
+}
+
 async function refresh() {
-  const [quiz, guests, { questions }] = await Promise.all([
-    request(building() + '/quiz'), request(building() + '/results'), request(building() + '/missed-questions')
+  const [quiz, guests, { questions }, updates] = await Promise.all([
+    request(building() + '/quiz'), request(building() + '/results'), request(building() + '/missed-questions'),
+    request(building() + '/updates')
   ])
+  find('#updates').hidden = !guests.length
+  showUpdates(updates)
   hasQuiz = !!quiz
   find('#about').hidden = !hasQuiz
   const summary = find('#summary')
@@ -80,12 +126,15 @@ async function refresh() {
 
 function clearReports() {
   find('#summary').textContent = ''
+  find('#updates').hidden = true
+  messages.replaceChildren()
+  updateStatus.textContent = ''
   find('#reservation').hidden = find('#reports').hidden = find('#about').hidden = true
 }
 
 async function run(message, action, control = select) {
-  const status = control.form === send ? linkStatus : find('#status')
-  find('#status').textContent = linkStatus.textContent = ''
+  const status = control === check ? updateStatus : control.form === send ? linkStatus : find('#status')
+  find('#status').textContent = linkStatus.textContent = updateStatus.textContent = ''
   status.textContent = message
   status.className = 'busy'
   status.scrollIntoView({ block: 'nearest' })
@@ -94,8 +143,7 @@ async function run(message, action, control = select) {
   const controls = document.querySelectorAll('button, select, input')
   controls.forEach(node => { node.disabled = true })
   try {
-    await action()
-    status.textContent = control === rebuild ? 'New quiz ready. Guests who already started keep their questions.' : ''
+    status.textContent = await action() || ''
   } catch (error) {
     status.textContent = ''
     if (error.status === 401) {
@@ -140,9 +188,13 @@ select.onchange = () => {
   send.reset()
   run('Loading guest results', refresh)
 }
+check.onclick = () => run('Reading the rules page. If a rule was reworded, this can take up to two minutes.', async () => {
+  showUpdates(await request(building() + '/updates', {}))
+}, check)
 rebuild.onclick = () => run('Building a new quiz. This usually takes under a minute. Keep this page open.', async () => {
   await request(building() + '/quizzes', { force: true })
   await refresh()
+  return 'New quiz ready. Guests who already started keep their questions.'
 }, rebuild)
 send.onsubmit = event => {
   event.preventDefault()
