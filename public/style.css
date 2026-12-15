@@ -45,16 +45,25 @@ label strong { display: block; font-size: .9rem }
 .wrong strong, .miss { color: #8f1d17 }
 #feedback:not(:empty) { margin-top: 24px }
 form, #controls, #link { display: flex; flex-wrap: wrap; align-items: end; gap: 16px }
+#about { margin-top: 12px; color: #454b4f; font-size: .9rem }
+.busy::before {
+  content: ''; display: inline-block; width: .9em; height: .9em; margin-right: 8px; vertical-align: -.1em;
+  border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite
+}
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .busy::before { animation: none } }
 #controls { justify-content: space-between }
 #link:not(:empty) { align-items: center; margin-top: 20px }
 main label { max-width: 100% }
 form input, select { display: block; margin-top: 4px }
 article { border-top: 1px solid var(--line); padding: 16px 0 }
 article:first-child { border: 0 }
-#guests article { display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 6px 16px }
+#columns, #guests article { display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 6px 16px }
+#columns { font-size: .875rem; font-weight: 600; color: #50565a; padding-bottom: 6px; border-bottom: 1px solid var(--line) }
 #guests details { grid-column: 1 / -1 }
 #guests article > :nth-child(2)::first-letter { text-transform: uppercase }
 @media (max-width: 600px) {
+  #columns { display: none }
   #guests article { grid-template-columns: 1fr }
   form > *, form input, #controls > *, select { width: 100% }
 }

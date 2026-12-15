@@ -36,6 +36,9 @@ for (const mode of ['good', 'mixed', 'malformed', '400', '401', '429', '500', 'h
 
 test('rules fetch limits, stale copy, shared publish, unchanged and forced revisions', async t => {
   const { app, state, db } = await setup(t, true)
+  const empty = await app.inject({ url: '/api/buildings/pine-court/quiz', headers: staff })
+  assert.equal(empty.statusCode, 200)
+  assert.equal(empty.json(), null)
   const publish = (force = false) => app.inject({ method: 'POST', url: '/api/buildings/pine-court/quizzes',
     headers: staff, payload: { force } })
   for (const mode of ['large', 'html', 'offline', 'few']) {

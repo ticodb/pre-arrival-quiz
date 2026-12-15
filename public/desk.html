@@ -15,20 +15,29 @@
       <label>Building<select></select></label>
       <button id="rebuild">Rebuild quiz</button>
     </div>
+    <p id="status" role="status"></p>
+    <div id="about" hidden>
+      <div id="built"></div>
+      <div id="note">A rebuild uses the current rules page. Guests who already started keep their questions.</div>
+    </div>
   </header>
-  <p role="status"></p>
   <div id="error" role="alert"></div>
   <div id="reports" hidden>
-    <section><h2>Guests</h2><div id="guests"></div></section>
-    <section><h2>Most missed rules</h2><div id="missed"></div></section>
     <section>
       <h2>Send a quiz</h2>
       <form id="send">
         <label>Reservation code<input required id="code" maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" autocomplete="off"></label>
         <button>Get link</button>
       </form>
+      <p id="link-status" role="status"></p>
       <div id="link" aria-live="polite"></div>
     </section>
+    <section>
+      <h2>Guests</h2>
+      <div id="columns" aria-hidden="true"><span>Reservation</span><span>Status</span><span>Score</span></div>
+      <div id="guests"></div>
+    </section>
+    <section><h2>Most missed rules</h2><div id="missed"></div></section>
   </div>
 </main>
 <script type="module" src="/desk.js"></script>

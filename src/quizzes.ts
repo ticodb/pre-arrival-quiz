@@ -17,16 +17,16 @@ export function bankFor(db: Db, quizId: string): Stored[] {
     }))
 }
 
-type Quiz = { id: string, building: string, title: string, length: number, sha256: string, report_json: string }
+type Quiz = { id: string, building: string, title: string, length: number, createdAt: string, sha256: string, report_json: string }
 export function current(db: Db, building: string) {
-  return db.prepare<[string], Quiz>(`SELECT q.id,q.building,q.length,q.report_json,v.title,v.sha256
+  return db.prepare<[string], Quiz>(`SELECT q.id,q.building,q.length,q.created_at AS createdAt,q.report_json,v.title,v.sha256
     FROM quizzes q JOIN rules_versions v ON v.id=q.rules_version_id
     WHERE q.building=? ORDER BY q.rowid DESC LIMIT 1`).get(building)
 }
 
 export function quizView(db: Db, building: string) {
   const row = current(db, building)
-  if (!row) throw new AppError(404, 'no_quiz', 'No quiz has been published yet.')
+  if (!row) return null
   const { report_json, ...quiz } = row
   return { ...quiz, report: JSON.parse(report_json), questions: bankFor(db, quiz.id) }
 }
@@ -49,7 +49,7 @@ export function publisher(config: Config, db: Db) {
     }
     const hash = createHash('sha256').update(markdown).digest('hex')
     if (!force && current(db, building)?.sha256 === hash) {
-      const quiz = quizView(db, building)
+      const quiz = quizView(db, building)!
       return { created: false, quiz: { ...quiz, report: { ...quiz.report, source } } }
     }
     const { accepted, ...calls } = await generate(config, page.rules)
@@ -69,7 +69,7 @@ export function publisher(config: Config, db: Db) {
       for (const q of bank) insert.run(crypto.randomUUID(), id, core.indexOf(q) + 1 || null, q.type,
         q.prompt, JSON.stringify(q.options), JSON.stringify(q.correct), q.section, JSON.stringify(q.rules), q.risk, q.origin)
     })()
-    return { created: true, quiz: quizView(db, building) }
+    return { created: true, quiz: quizView(db, building)! }
   }
   type Build = ReturnType<typeof run>
   const pending = new Map<string, { running: Build, waiting?: Build }>()
