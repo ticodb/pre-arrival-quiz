@@ -137,6 +137,6 @@ send.onsubmit = event => {
         copy.textContent = 'Copied'
       } catch { linkStatus.textContent = 'Select the link and copy it manually.' }
     }))
-  }, event.submitter)
+  }, find('#send button'))
 }
 if (sessionStorage.staffToken) openDesk()
