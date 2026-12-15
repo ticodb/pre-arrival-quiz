@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front desk | House rules</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <header>
+    <h1>Front desk</h1>
+    <form id="login">
+      <label>Staff token<input id="token" type="password" required></label>
+      <button>Sign in</button>
+    </form>
+    <div id="controls" hidden>
+      <label>Building<select></select></label>
+      <button id="rebuild">Rebuild quiz</button>
+    </div>
+  </header>
+  <p role="status"></p>
+  <div id="error" role="alert"></div>
+  <div id="reports" hidden>
+    <section><h2>Guests</h2><div id="guests"></div></section>
+    <section><h2>Most missed rules</h2><div id="missed"></div></section>
+    <section>
+      <h2>Send a quiz</h2>
+      <form id="send">
+        <label>Reservation code<input required id="code" maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" autocomplete="off"></label>
+        <button>Get link</button>
+      </form>
+      <div id="link" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/desk.js"></script>
+</html>
