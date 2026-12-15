@@ -134,7 +134,7 @@ Every commit names the agent that wrote it.
 
 | What went wrong | How it was caught | What changed |
 |---|---|---|
-| The writer asked "What is the earliest time you can check in without waiting for a concierge?" Pine Court has no check-in without one. The checker approved it, four times out of four, on both models tried. | Reading every question from a live run against the rules. | The checker must now state what a question assumes before judging it. That question joined the planted set. |
+| The writer asked "What is the earliest time you can check in without waiting for a concierge?" Pine Court has no check-in without one. The checker approved it, then approved it again in four re-checks across two models. | Reading every question from a live run against the rules. | The checker must now state what a question assumes before judging it. That question joined the planted set. |
 | A wording tweak meant to rescue one good question let 3 bad ones through in 100 checks. | Running the planted set again after the tweak. | Reverted. A bad question reaching a guest costs more than a good one dropped. |
 | The small model was the checker, because it has its own free limit. | Planted set: the small model got 173 of 175 right and kept one bad question. The large one got 200 of 200. | The large model now checks too. Both calls share one limit, so builds can take longer. |
 | Building both quizzes in a row hit the free limit, and the second fell back to plain questions. | Live run with both buildings. | Rate limits get more and longer waits than real failures. |
