@@ -21,7 +21,7 @@ export async function check(config: Config, rules: Rule[], questions: Question[]
     model: config.LLM_CHECK_MODEL, schemaName: 'check', schema: z.strictObject({ questions: z.array(verdict) }),
     system, user: numbered(rules) + '\nQuestions:\n' + JSON.stringify(blind), maxTokens: 6000
   })
-  const answers = result.questions.map(item => verdict.safeParse(item).data)
+  const answers = result.items.map(item => verdict.safeParse(item).data)
   const accepted = questions.filter(({ prompt, correct }, i) => {
     const matches = answers.filter(a => a?.question === i)
     const answer = matches[0]

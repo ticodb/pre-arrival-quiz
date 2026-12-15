@@ -11,7 +11,9 @@ import { openDb } from '../src/db.ts'
 export const staff = { authorization: 'Bearer test-staff' }
 export const buildings = ['harbor-lofts', 'pine-court']
 export async function setup(t: TestContext, useModel = false) {
-  const state = { mode: 'good', rules: 'live', calls: [] as { messages: { content: string }[],
+  const state = { mode: 'good', rules: 'live', pages: new Map<string, string>(),
+    wording: (async () => []) as () => Promise<unknown[] | 'down' | 'hang'>, wordingCalls: [] as { model: string, pairs: unknown[] }[],
+    calls: [] as { messages: { content: string }[],
     response_format: { json_schema: { strict: boolean, schema: { additionalProperties: boolean } } } }[] }
   const server = createServer(async (req, res) => {
     if (req.method === 'GET') {
@@ -23,12 +25,21 @@ export async function setup(t: TestContext, useModel = false) {
       if (state.rules === 'large') return res.end('ü'.repeat(110000))
       if (state.rules === 'html') return res.end('   <!DOCTYPE html>')
       if (state.rules === 'few') return res.end('# Test\n## Here\n' + '- No smoking.\n'.repeat(5))
-      return res.end(readFileSync('house-rules/house-rules-' + req.url!.slice(1) + '.md'))
+      const building = req.url!.slice(1)
+      return res.end(state.pages.get(building) ?? readFileSync('house-rules/house-rules-' + building + '.md'))
     }
     let raw = ''
     for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw)
     state.calls.push(body)
+    if (body.response_format.json_schema.name === 'wording') {
+      state.wordingCalls.push({ model: body.model, pairs: JSON.parse(body.messages[1].content) })
+      const pairs = await state.wording()
+      if (pairs === 'down') return res.writeHead(500).end()
+      if (pairs === 'hang') return
+      const content = JSON.stringify({ pairs })
+      return res.end(JSON.stringify({ choices: [{ message: { content } }] }))
+    }
     const check = body.response_format.json_schema.name === 'check'
     const mode = state.mode
     if (mode === 'hang') { res.write('{"choices":'); return }

@@ -7,11 +7,15 @@ import type { Config } from './config.ts'
 import { AppError, type Db } from './db.ts'
 import { current, publisher, quizView } from './quizzes.ts'
 import { guestResults, missedQuestions } from './reports.ts'
+import { updates } from './updates.ts'
 
 const id = z.object({ id: z.string() })
 const building = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const location = z.strictObject({ building })
 const reservation = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)
+const flag = z.boolean().optional().transform(value => value === undefined ? null : Number(value))
+const stay = z.strictObject({ arrival: z.iso.date(), departure: z.iso.date(), car: flag, pet: flag, children: flag })
+  .refine(s => s.arrival <= s.departure)
 const digest = (text: string) => createHash('sha256').update(text).digest()
 
 export function buildApp({ config, db }: { config: Config, db: Db }) {
@@ -26,6 +30,7 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
   })
   const publishQuiz = publisher(config, db)
   const { startAttempt, getAttempt, answer, retake } = attempts(config, db)
+  const messages = updates(config, db)
   const buildings = [...config.HOUSE_RULES_URLS.keys()]
   function known(params: unknown) {
     const name = location.parse(params).building
@@ -76,6 +81,21 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
     staff.get('/api/buildings/:building/quiz', req => quizView(db, known(req.params)))
     staff.get('/api/buildings/:building/results', req => guestResults(db, known(req.params)))
     staff.get('/api/buildings/:building/missed-questions', req => missedQuestions(db, known(req.params)))
+    staff.put('/api/buildings/:building/stays/:reservation', req => {
+      const params = location.extend({ reservation }).parse(req.params)
+      const name = known({ building: params.building })
+      const { arrival, departure, car, pet, children } = stay.parse(req.body)
+      db.prepare('INSERT OR REPLACE INTO stays VALUES(?,?,?,?,?,?,?)')
+        .run(name, params.reservation, arrival, departure, car, pet, children)
+      return { reservation: params.reservation, arrival, departure }
+    })
+    staff.post('/api/buildings/:building/updates', async req => {
+      const name = known(req.params)
+      await publishQuiz(name)
+      return messages.prepare(name)
+    })
+    staff.get('/api/buildings/:building/updates', req => messages.list(known(req.params)))
+    staff.post('/api/updates/:id/sent', req => messages.markSent(id.parse(req.params).id))
     staff.post('/api/attempts', async (req, reply) => {
       const body = location.extend({ reservation }).parse(req.body)
       const name = known({ building: body.building })

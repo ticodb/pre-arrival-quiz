@@ -40,6 +40,22 @@ CREATE TABLE IF NOT EXISTS answers (
   points REAL NOT NULL CHECK(points BETWEEN 0 AND 4), answered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY(attempt_id, question_id),
   FOREIGN KEY(attempt_id, question_id) REFERENCES attempt_questions(attempt_id, question_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS stays (
+  building TEXT NOT NULL, reservation TEXT NOT NULL, arrival TEXT NOT NULL, departure TEXT NOT NULL,
+  car INTEGER CHECK(car IN (0,1)), pet INTEGER CHECK(pet IN (0,1)), children INTEGER CHECK(children IN (0,1)),
+  PRIMARY KEY(building,reservation), CHECK(arrival <= departure)
+) STRICT;
+CREATE TABLE IF NOT EXISTS updates (
+  id TEXT PRIMARY KEY, building TEXT NOT NULL, reservation TEXT NOT NULL,
+  rules_version_id INTEGER NOT NULL REFERENCES rules_versions, message TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, sent_at TEXT
+) STRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS waiting ON updates(building,reservation) WHERE sent_at IS NULL;
+CREATE INDEX IF NOT EXISTS sent ON updates(building,reservation) WHERE sent_at IS NOT NULL;
+CREATE TABLE IF NOT EXISTS wording_checks (
+  before TEXT NOT NULL, after TEXT NOT NULL, same INTEGER NOT NULL CHECK(same IN (0,1)),
+  model TEXT NOT NULL, PRIMARY KEY(before,after)
 ) STRICT;`
 
 export function openDb(path: string) {
@@ -48,9 +64,10 @@ export function openDb(path: string) {
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.exec(schema)
-  for (const table of ['rules_versions', 'quizzes', 'questions', 'attempts', 'attempt_questions', 'answers']) {
+  for (const table of ['rules_versions', 'quizzes', 'questions', 'attempts', 'attempt_questions', 'answers', 'updates', 'wording_checks']) {
     for (const action of ['DELETE', 'UPDATE']) {
-      const guard = table === 'attempts' && action === 'UPDATE' ? 'WHEN OLD.completed_at IS NOT NULL' : ''
+      const guard = table === 'updates' ? 'WHEN OLD.sent_at IS NOT NULL'
+        : table === 'attempts' && action === 'UPDATE' ? 'WHEN OLD.completed_at IS NOT NULL' : ''
       db.exec(`CREATE TRIGGER IF NOT EXISTS prevent_${action}_${table}
         BEFORE ${action} ON ${table} ${guard} BEGIN SELECT RAISE(ABORT, 'immutable record'); END`)
     }

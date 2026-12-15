@@ -32,7 +32,7 @@ export async function generate(config: Config, rules: Rule[]) {
         system, user: 'Write 8 questions. Use option indexes 0 to 3.\n' + numbered(rules), maxTokens: 8000
       })
       writer = result.stats
-      for (const raw of result.questions.slice(0, 8)) {
+      for (const raw of result.items.slice(0, 8)) {
         const item = checkCandidate(raw, rules)
         if (item.ok) survivors.push(item.question)
         else rejected.push({ prompt: item.prompt, reason: item.reason })

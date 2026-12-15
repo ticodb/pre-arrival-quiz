@@ -10,9 +10,9 @@ const envelope = z.object({
 })
 
 export async function askForJson(config: Config, request: {
-  model: string, schemaName: string, schema: z.ZodType, system: string, user: string, maxTokens: number
+  model: string, schemaName: string, list?: string, schema: z.ZodType, system: string, user: string, maxTokens: number
 }) {
-  const { model, schemaName, schema, system, user, maxTokens } = request
+  const { model, schemaName, list = 'questions', schema, system, user, maxTokens } = request
   const started = Date.now()
   const stats: Stats = { model, ms: 0, promptTokens: 0, completionTokens: 0, tries: 0 }
   const body = JSON.stringify({
@@ -48,10 +48,10 @@ export async function askForJson(config: Config, request: {
           stats.promptTokens += data.usage?.prompt_tokens ?? 0
           stats.completionTokens += data.usage?.completion_tokens ?? 0
           const content = JSON.parse(data.choices[0]!.message.content)
-          // Keep good questions even if the provider violates its strict schema on one item.
-          const parsed = z.object({ questions: z.array(z.unknown()) }).parse(content)
+          // Keep good items even if the provider violates its strict schema on one item.
+          const items = z.array(z.unknown()).parse(content[list])
           outcome = 'ok'
-          return { questions: parsed.questions, stats }
+          return { items, stats }
         }
       } catch (error) {
         if (error instanceof LlmError) throw error
