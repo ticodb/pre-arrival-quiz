@@ -7,9 +7,12 @@ type Answer = {
 }
 
 export function guestResults(db: Db, building: string) {
-  const latest = db.prepare<[string], { id: string, reservation: string, number: number, score: number | null,
-    passed: number | null }>(`SELECT * FROM attempts a WHERE building=? AND NOT EXISTS
-    (SELECT 1 FROM attempts b WHERE b.building=a.building AND b.reservation=a.reservation AND b.number>a.number)
+  // A retake replaces the first result only once it is finished, so an abandoned one never hides missed rules.
+  const latest = db.prepare<[string], { id: string, reservation: string, attempts: number, score: number | null,
+    passed: number | null }>(`SELECT a.*, (SELECT count(*) FROM attempts b WHERE b.building=a.building
+    AND b.reservation=a.reservation) AS attempts FROM attempts a WHERE building=? AND NOT EXISTS
+    (SELECT 1 FROM attempts b WHERE b.building=a.building AND b.reservation=a.reservation
+      AND b.number>a.number AND b.completed_at IS NOT NULL) AND (a.number=1 OR a.completed_at IS NOT NULL)
     ORDER BY rowid DESC`).all(building)
   const answers = db.prepare<[string], Answer>(`SELECT q.*,points FROM answers
     JOIN questions q ON q.id=question_id WHERE attempt_id=?`)
@@ -19,7 +22,7 @@ export function guestResults(db: Db, building: string) {
       : row.passed ? 'passed' : 'review at check-in'
     const toReview = saved.filter(q => q.points < 4)
       .map(q => ({ section: q.section, prompt: q.prompt, rules: JSON.parse(q.rules_json) }))
-    return { reservation: row.reservation, attempts: row.number, status, score: row.score, toReview }
+    return { reservation: row.reservation, attempts: row.attempts, status, score: row.score, toReview }
   })
 }
 

@@ -13,6 +13,8 @@ function shift(clock: string, hours: number) {
   return String(hour).padStart(2, '0') + suffix
 }
 
+// Wrong values must really be wrong. "Taller than 2.1 m does not fit" is also true when the limit is 2.0 m,
+// so limits that work in one direction only move the other way.
 function alternatives(value: string, prefix: string) {
   const offsets = [1, 2, 3, 4, 5, 6, 7, 8]
   if (/:|[ap]m\b/i.test(value)) {
@@ -41,6 +43,7 @@ export function fallback({ title, rules }: Page) {
   for (const rule of rules) {
     const facts = factsIn(rule.text)
     for (const sentence of rule.text.split(/(?<=[.!?])\s+/)) {
+      // Skip sentences that only make sense after the one before them.
       if (sentence.length > 220 || sentence.split(/\s+/).length < 6 ||
         /^(it|this|that|they|the second)\b|before that|it can be|24 hours a day|^Instead,|^After [0-9]/i.test(sentence)) continue
       const value = [money, range, time, quantity].map(pattern => new RegExp(pattern, 'i').exec(sentence)?.[0]).find(Boolean)

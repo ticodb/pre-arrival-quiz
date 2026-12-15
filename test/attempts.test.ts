@@ -24,6 +24,9 @@ test('staff endpoints require the token and pages set privacy headers', async t 
   const malformed = await app.inject({ url: '/q/private-link%' })
   assert.equal(malformed.json().error.code, 'bad_request')
   assert.ok(!malformed.body.includes('private-link'))
+  const tracked = await app.inject({ url: '/q/' + crypto.randomUUID() + '?utm_source=sms' })
+  assert.equal(tracked.statusCode, 200)
+  assert.equal((await app.inject({ url: '/api/attempts/not-a-real-link' })).statusCode, 404)
   const result = await app.inject({ method: 'POST', url: '/api/attempts', headers: staff,
     payload: { building: 'pine-court', reservation: 'invalid code' } })
   assert.equal(result.statusCode, 422)
@@ -103,6 +106,11 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
   assert.equal(retry.number, 2)
   assert.equal((await retake(url)).json().id, retry.id)
   assert.equal((await start('A')).json().attemptId, retry.id)
+  const abandoned = (await get(base + '/results')).find((r: { reservation: string }) => r.reservation === 'A')
+  assert.equal(abandoned.status, 'review at check-in')
+  assert.equal(abandoned.attempts, 2)
+  assert.equal(abandoned.score, failed.score)
+  assert.ok(abandoned.toReview.length)
   const second = '/api/attempts/' + retry.id
   const reviewed = new Set<string>()
   for (const item of retry.questions) {

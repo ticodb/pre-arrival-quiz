@@ -8,7 +8,7 @@ import { AppError, type Db } from './db.ts'
 import { current, publisher, quizView } from './quizzes.ts'
 import { guestResults, missedQuestions } from './reports.ts'
 
-const id = z.strictObject({ id: z.uuid() })
+const id = z.object({ id: z.string() })
 const building = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const location = z.strictObject({ building })
 const reservation = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)
@@ -36,24 +36,23 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
   app.addHook('onRequest', async (_, reply) => {
     reply.headers(headers)
   })
-  app.addHook('preValidation', async request => {
-    z.strictObject({}).parse(request.query)
-  })
   app.setNotFoundHandler(() => { throw new AppError(404, 'not_found', 'Page not found.') })
-  app.setErrorHandler((error, _, reply) => {
+  app.setErrorHandler((error, req, reply) => {
     if (error instanceof AppError)
       return reply.code(error.status).send({ error: { code: error.code, message: error.message } })
     if (error instanceof z.ZodError)
       return reply.code(422).send({ error: { code: 'invalid_input', message: 'Check the information you entered.' } })
     if (error instanceof Error && 'statusCode' in error && Number(error.statusCode) < 500)
       return reply.code(Number(error.statusCode)).send({ error: { code: 'bad_request', message: 'Invalid request.' } })
+    // The route pattern, not the URL: attempt links are private.
+    console.error(JSON.stringify({ route: req.routeOptions.url, error: error instanceof Error ? error.stack : String(error) }))
     return reply.code(500).send({ error: { code: 'internal', message: 'We could not process your request.' } })
   })
 
   app.get('/healthz', () => ({ ok: true }))
   app.get('/api/attempts/:id', req => getAttempt(id.parse(req.params).id))
   app.put('/api/attempts/:id/answers/:questionId', req => {
-    const params = id.extend({ questionId: z.uuid() }).parse(req.params)
+    const params = id.extend({ questionId: z.string() }).parse(req.params)
     const body = z.strictObject({ selected: z.array(z.string()) }).parse(req.body)
     return answer(params.id, params.questionId, body.selected)
   })
@@ -89,10 +88,7 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
   })
 
   const file = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url))
-  app.get('/q/:attemptId', (req, reply) => {
-    z.strictObject({ attemptId: z.uuid() }).parse(req.params)
-    return reply.type('text/html').send(file('guest.html'))
-  })
+  app.get('/q/:attemptId', (_, reply) => reply.type('text/html').send(file('guest.html')))
   app.get('/desk', (_, reply) => reply.type('text/html').send(file('desk.html')))
   for (const name of ['guest.js', 'desk.js', 'shared.js', 'style.css'])
     app.get('/' + name, (_, reply) => reply.type(name.endsWith('css') ? 'text/css' : 'text/javascript').send(file(name)))

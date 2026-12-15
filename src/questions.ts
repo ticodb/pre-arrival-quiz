@@ -40,5 +40,6 @@ export function pickQuestions(bank: Question[], length: number) {
       q.rules.forEach(r => used.add(r))
     }
   }
+  // Later questions weigh more, so the rules that cost a guest most go last.
   return chosen.sort((a, b) => a.risk - b.risk)
 }
