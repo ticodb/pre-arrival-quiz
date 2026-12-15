@@ -35,11 +35,12 @@ button:active { opacity: .88 }
 button:disabled { cursor: default; background: none; box-shadow: inset 0 0 0 1px var(--soft); color: var(--soft) }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
 [tabindex="-1"]:focus { outline: none }
+select:focus-visible { outline: none; box-shadow: 0 2px var(--accent) }
 #error { color: #832a24; font-weight: 600 }
 #error button { margin-top: 12px }
 .wall {
   background: url(/light.svg) right calc(-150px + var(--step, 0) * 34px) top calc(-120px + var(--step, 0) * 12px) / 420px 620px no-repeat,
-    linear-gradient(115deg, #6b5b4122, #6b5b4100 55%), #e9e3d8 url(/plaster.webp) 0 0 / 600px
+    linear-gradient(115deg, #6b5b4122, #6b5b4100 55%), #e2dace url(/plaster.webp) 0 0 / 900px
 }
 
 /* Bronze */
@@ -49,7 +50,7 @@ button:disabled { cursor: default; background: none; box-shadow: inset 0 0 0 1px
   background: url(/brush.webp) 0 0 / 700px 400px,
     linear-gradient(102deg, #31291f, #43382b 14%, #5c4e3c 31%, #4a3e30 46%, #2e261d 68%, #3b3126 86%, #4c4031);
   background-blend-mode: soft-light;
-  box-shadow: inset 0 1px #f4deb266, inset 1px 0 #f4deb21f, inset 0 -1px #000a,
+  box-shadow: inset 0 1px #f4deb266, inset 0 -1px #000a,
     inset 0 0 0 100vmax var(--shade, transparent),
     0 1px 2px #2b1e0f99, 0 12px 18px -10px #2b1e0f88, 0 34px 44px -28px #2b1e0f99
 }
@@ -107,7 +108,7 @@ footer { padding: 22px 0 34px }
 footer.sticky {
   z-index: 1;
   position: sticky; bottom: 0; margin: auto -24px 0; padding: 22px 24px 26px;
-  background: linear-gradient(#e9e3d800, #e9e3d8 22px)
+  background: linear-gradient(#e2dace00, #e2dace 22px)
 }
 
 /* Verdict and result */
@@ -215,6 +216,7 @@ details .rule { margin-top: 0; font-size: 16px }
 .count { text-align: right; font-size: 14px; line-height: 1.3; width: 84px }
 .count b { display: block; font-size: 29px; line-height: 1 }
 
+@media (min-width: 600px) { footer.sticky { position: static; margin: 0; padding: 28px 0 34px; background: none } }
 @media (max-width: 1100px) {
   .desk header, #reports { padding: 28px 24px }
   #controls { grid-template-columns: minmax(0, 1fr) 40%; column-gap: 28px }

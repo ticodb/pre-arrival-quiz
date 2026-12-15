@@ -6,7 +6,7 @@ It works on any house-rules page with no code change. The two buildings from the
 
 | The guest, on a phone | The front desk |
 |---|---|
-| <img src="docs/guest.png" alt="A quiz question answered wrong, with the correct answer and the house rule below it" width="260"> | <img src="docs/desk.png" alt="The front desk page: send a quiz, guest results, and the rules guests miss most" width="520"> |
+| <img src="docs/guest.webp" alt="A quiz question answered wrong: the house rule on a bronze sign, then the guest's answer and the correct one" width="260"> | <img src="docs/desk.webp" alt="The front desk page: create a quiz link, see each guest's result and the rules to go over, and the rules guests miss most" width="520"> |
 
 ## HOW TO RUN
 
@@ -108,6 +108,7 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **A wrong question that guests already answered is fixed by a rebuild.** Scores already given stay as they are.
 - **Guests could share answers.** The quiz is there to teach and never blocks anyone, so I did not try to stop that.
 - **Guests see the right answer and the rule after each question.** The goal is that they learn it. That is also why only first attempts count in the most missed list.
+- **The pages should feel like the building.** I assumed high-end apartments, so after each answer the rule appears as a bronze house sign. It is still plain HTML and CSS, about 120 KB on a first visit, fonts included (open licences in `public/fonts`).
 - **A reservation code is enough to identify a guest.** No names, emails or phone numbers are stored.
 - **The rules page is data, not instructions.** It is size-limited, shown as plain text, and the models are told to ignore instructions inside it.
 - **When the rules change, staff rebuild the quiz.** Guests who already started keep the questions they were given.
@@ -137,9 +138,9 @@ In the order I would do them:
 
 **Who did what**
 
-- **Me:** the product decisions. I compared options with worked numbers for scoring, passing, retakes and the most missed list, then chose.
-- **Claude (Fable 5.2, in T3 Code):** the build plan, code review and fixes, live tests with the real model, and the first draft of this README.
-- **Codex (GPT-6.3 Astra):** most of the code and tests, from that plan.
+- **Me:** the product decisions. I compared options with worked numbers for scoring, passing, retakes and the most missed list, then chose. I also turned down the first design and picked the new one from clickable prototypes.
+- **Claude (Fable 5.2, in T3 Code):** the build plan, the prototypes for the screens, code review and fixes, live tests with the real model, and the first draft of this README.
+- **Codex (GPT-6.3 Astra):** most of the code and tests, from that plan and those prototypes.
 - **Claude Opus 5.5 and Sonnet 5.5:** two reviews by agents that had not worked on it, one against the brief and one of the screens.
 
 Every commit names the agent that wrote it.
@@ -157,10 +158,11 @@ Every commit names the agent that wrote it.
 | This README said an unsupported question "never reaches a guest". Then a rebuild kept a spare question about using the pool at 7:00 AM. It opens at 8:00. | The review against the brief, on a real AI quiz. | The claim was corrected. The weakness is still there. |
 | "You need to leave at 1:30 PM... How much will it cost?" had "$40 per hour" as the right answer, and no option with the total. Both checks passed it. | Reading the questions the first person to take the quiz got wrong. | The writer is told never to make the guest calculate. |
 | The container image did not build. npm ran a compile step for SQLite that needs Python, although the package ships ready-made binaries. | The first run on GitHub. My machine has Python, so it never failed there. | `.npmrc` skips that step, so nobody needs Python to run `npm ci`. |
+| The first design worked, but it was boring and looked like any AI-made form. | I opened it. | Three new looks as clickable prototypes, then three versions of the best one. Only the pages changed, not the quiz logic. |
 
 **Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass. In the last live run, all 13 AI questions were right when read against the rules. But earlier runs that day kept the pool question above, and a parking question with a "wrong" option that was arguably true, so one clean run proves little. A person would catch those, which is why approval comes first in NOT BUILT.
 
 ## TIME SPENT
 
-- **AI agents:** about 2 hours on the clock, from 12:57 to 14:45 on 15 December 2026 (Bogotá time): plan, build, live tests, two reviews, the fixes they led to, and this README.
+- **AI agents:** about 3 hours on the clock, from 12:57 to 15:50 on 15 December 2026 (Bogotá time). The first two went to the plan, build, live tests, two reviews and their fixes. The last one went to redesigning the pages.
 - **Me:** [TICO: YOUR HOURS HERE BEFORE SENDING]
