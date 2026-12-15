@@ -143,3 +143,8 @@ Every commit names the agent that wrote it.
 | Unexpected server errors were not logged. | Code review. | They are logged, without the guest's private link. |
 
 **Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass.
+
+## TIME SPENT
+
+- **AI agents:** about 1 hour, from 12:57 to 13:54 on 15 December 2026 (Bogotá time): plan, build, review, live tests and README draft.
+- **Me:** [TICO: YOUR HOURS HERE BEFORE SENDING]
