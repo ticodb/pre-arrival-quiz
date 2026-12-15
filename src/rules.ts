@@ -1,6 +1,7 @@
 export type Rule = { id: string, section: string, text: string }
 export type Page = { title: string, rules: Rule[] }
 
+export const sentences = (text: string) => text.split(/(?<=[.!?])\s+/)
 export const numbered = (rules: Rule[]) => rules.map(r => `${r.id} [${r.section}] ${r.text}`).join('\n')
 
 export async function fetchRules(url: string) {

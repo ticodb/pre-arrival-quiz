@@ -1,6 +1,6 @@
 import { factsIn, minutes, money, number, time, words } from './facts.ts'
 import { riskOf, shuffleOptions, type Options, type Question } from './questions.ts'
-import type { Page } from './rules.ts'
+import { sentences, type Page } from './rules.ts'
 
 const range = time + String.raw`\s*(?:to|and|[-–])\s*` + time
 const quantity = number + String.raw`\s+(?:[a-z]+\s+){0,2}(?:hours?|days?|minutes?|weeks?|nights?|months?|years?|spots?|spaces?|complaints?|keys?|bins?|guests?|people|cars?|pets?|kg|m|ft)\b`
@@ -42,7 +42,7 @@ export function fallback({ title, rules }: Page, accepted: Question[] = []) {
   const statements = []
   for (const rule of rules) {
     const facts = factsIn(rule.text)
-    for (const sentence of rule.text.split(/(?<=[.!?])\s+/)) {
+    for (const sentence of sentences(rule.text)) {
       // Skip sentences that only make sense after the one before them.
       if (sentence.length > 220 || sentence.split(/\s+/).length < 5 ||
         /^(it|this|that|they|the second)\b|before that|it can be|24 hours a day|^Instead,|^After [0-9]/i.test(sentence)) continue
