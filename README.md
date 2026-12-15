@@ -4,6 +4,10 @@ Turns a building's house rules into a short quiz, sends it to a guest before arr
 
 It works on any house-rules page with no code change. The two buildings from the brief are set up by default.
 
+| The guest, on a phone | The front desk |
+|---|---|
+| <img src="docs/guest.png" alt="A quiz question answered wrong, with the correct answer and the house rule below it" width="260"> | <img src="docs/desk.png" alt="The front desk page: send a quiz, guest results, and the rules guests miss most" width="520"> |
+
 ## HOW TO RUN
 
 You need Node 24 or newer.
@@ -17,9 +21,9 @@ npm start
 ```
 
 1. Open http://localhost:3000/desk and paste the staff token printed in the terminal. Set `STAFF_TOKEN` in `.env` to keep the same one between runs.
-2. Pick a building, type a reservation code such as `HL-1001`, and press **Get link**.
+2. Pick a building, type a reservation code such as `HL-1001`, and press **Get link**. A building's first link also builds its quiz: under a second without an AI key, up to a minute with one.
 3. Open the link. That is the guest's quiz.
-4. Back on the desk page, see the result and the most missed rules.
+4. Back on the desk page, see the result. The most missed list fills up as guests get answers wrong, so miss a few on purpose.
 
 **It runs without an AI key.** Questions then come straight from the rules text: correct, but plainer. For AI-written questions, get a free key at https://console.groq.com/keys and set `LLM_API_KEY`. Any server that speaks the OpenAI API and supports JSON schemas should work through `LLM_BASE_URL`; I tested Groq.
 
@@ -41,6 +45,7 @@ curl -X POST localhost:3000/api/attempts -H "Authorization: Bearer $STAFF_TOKEN"
   -H "Content-Type: application/json" -d '{"building":"pine-court","reservation":"PC-1001"}'
 
 # Guest: read the quiz, answer, retake. The attempt id is the guest's secret.
+# Each question says how many options to pick in "choose"; send exactly that many.
 curl localhost:3000/api/attempts/$ATTEMPT
 curl -X PUT localhost:3000/api/attempts/$ATTEMPT/answers/$QUESTION \
   -H "Content-Type: application/json" -d '{"selected":["a"]}'
@@ -63,7 +68,7 @@ rules page -> numbered rules -> writer model -> code checks -> checker model -> 
                            \-> questions built from the text, no AI -----------/
 ```
 
-1. **Read.** The page is split into numbered rules. If it is down, the last good copy is used.
+1. **Read.** The page is split into numbered rules. If it is down, the last good copy is used. If there is no copy yet, staff get a clear error.
 2. **Write.** A model writes 8 questions and cites rule numbers for each one.
 3. **Check in code.** Right shape, real rule numbers, 4 different options, and every time, price or number in a right answer must appear in the cited rules.
 4. **Check blind.** A second call gets the questions without the answers. It states what each question assumes, then answers it from the rules. Any mismatch drops the question.
@@ -85,22 +90,28 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 
 ## DECISIONS
 
-- **A question the rules do not support:** it never reaches a guest. It is dropped, the reason is saved in the quiz report, and a question built from the rules text takes its place.
-- **"Passed":** 3 out of 4 or better (75%). With six questions, that means at most one full miss. It never affects the booking. The front desk sees `Passed` or `Review at check-in` per reservation, with the exact rules that guest missed, even if they passed.
-- **Retakes:** one, only after not passing. It asks about the missed rules plus new ones, never a rule the guest got right. The first attempt is never changed.
-- **What is frozen:** questions, options, right answers, order and weights, from the moment the attempt is created. Each answer is final once checked.
-- **The "most missed" list:** once a week, take the top rule, reword it on the rules page, move it to the top of the pre-arrival message, rebuild the quiz, and see if fewer guests miss it. Wait for about 10 answers first: 2 of 3 guests is not a pattern.
+- **A question the rules do not support:** code checks and a second model call that cannot see the answers drop it, and a question built from the rules text takes its place.
+- **"Passed":** 75% or better, which never affects the booking; the front desk sees `Passed` or `Review at check-in` per reservation, with the rules that guest missed.
+- **Retakes:** one, only after not passing, saved as a second attempt that never changes the first.
+- **What is frozen:** questions, options, right answers, order and weights from the moment the attempt is created, and each answer once it is checked.
+- **The "most missed" list:** once a week, reword the top rule on the rules page, put it first in the pre-arrival message, rebuild the quiz, and see if fewer guests miss it.
 
 ## ASSUMPTIONS
 
+- **"Agent system" means a fixed pipeline here.** The models write and check, and code decides what happens next. Nothing in this job needs a model choosing its own steps, and a fixed order can be tested.
+- **The checks lower the risk of a bad question; they do not remove it.** The AI LOG has one that got through. That is why a person approving each quiz comes first in NOT BUILT.
 - **One quiz per building, shared by all guests.** If every guest got different questions, "most missed" would be a list of ones.
-- **Questions with two right answers say "Choose 2".** The brief scores right picks and does not mention wrong ones, so ticking all four would earn full marks. With a limit, each wrong pick takes the place of a right one and the formula stays as written. The limit is two because with three right answers, even the worst guess scores 2.67.
+- **Questions with two right answers say "Choose 2".** The brief scores right picks and does not mention wrong ones, so ticking all four would earn full marks. With exactly two picks, each wrong one takes the place of a right one and the formula stays as written. The limit is two because with three right answers, even the worst guess scores 2.67.
 - **The costliest rules go last.** Weights grow 10% per question, so the last of six counts for 21% of the score and the first for 13%.
+- **Retakes ask new questions first.** They cover the rules the guest missed plus new ones, never a rule they got right. A question they already saw comes back only if there are fewer than five new ones.
+- **Half right counts as missed** in the most missed list. Wait for about 10 answers before acting on it: 2 of 3 guests is not a pattern.
+- **A wrong question that guests already answered is fixed by a rebuild.** Scores already given stay as they are.
+- **Guests could share answers.** The quiz is there to teach and never blocks anyone, so I did not try to stop that.
 - **Guests see the right answer and the rule after each question.** The goal is that they learn it. That is also why only first attempts count in the most missed list.
 - **A reservation code is enough to identify a guest.** No names, emails or phone numbers are stored.
 - **The rules page is data, not instructions.** It is size-limited, shown as plain text, and the models are told to ignore instructions inside it.
 - **When the rules change, staff rebuild the quiz.** Guests who already started keep the questions they were given.
-- **A rules page has a title, headings, and enough rules with numbers in them** (times, prices, limits) for the no-AI questions. If five good questions are not possible, nothing is published.
+- **A rules page is Markdown with a title, `#` headings, and rules as bullets or paragraphs, not tables.** The no-AI questions also need enough rules with numbers in them (times, prices, limits). If five good questions are not possible, nothing is published.
 
 ## NOT BUILT
 
@@ -113,12 +124,14 @@ In the order I would do them:
 5. **Rebuilding when the rules page changes.** The publish call does nothing if the page is the same, so a daily scheduled call is enough.
 6. **More than one server.** SQLite and the lock that stops two builds at once both assume a single process. The next step is Postgres.
 7. **LLM tracing (Langfuse).** Today each call logs one line with model, time, tokens and tries, and each quiz keeps its report.
-8. **Other ways to choose questions.** Today: highest risk first, one per section. Retakes start from that guest's mistakes.
+8. **More ways to choose questions.** There are two today: the riskiest rule of each section for the first quiz, and the guest's own mistakes for the retake.
 9. **Other languages, and a policy for deleting old data.**
 
 **What I would not call production-ready:** items 1 to 4. The scoring, the stored history and the fallback are built to last.
 
-**Known limit:** without an AI key, Pine Court has few spare questions. In 14 of the 57 ways to not pass, there are fewer than five new ones left, so no retake is offered and the front desk goes over the rules instead.
+**Comparing after a rebuild takes a person.** The most missed list follows questions, not rules, so to see if a reworded rule got clearer, staff compare the old and new question by hand.
+
+**Known limit:** without an AI key there are few spare questions, mostly in Pine Court. Of the 57 ways to not pass there, 3 leave too few for a retake, so the front desk goes over the rules instead. Another 23 repeat a question the guest already saw.
 
 ## AI LOG
 
@@ -127,6 +140,7 @@ In the order I would do them:
 - **Me:** the product decisions. I compared options with worked numbers for scoring, passing, retakes and the most missed list, then chose.
 - **Claude (Fable 5.2, in T3 Code):** the build plan, code review and fixes, live tests with the real model, and the first draft of this README.
 - **Codex (GPT-6.3 Astra):** most of the code and tests, from that plan.
+- **Claude Opus 5.5 and Sonnet 5.5:** two reviews by agents that had not worked on it, one against the brief and one of the screens.
 
 Every commit names the agent that wrote it.
 
@@ -138,15 +152,15 @@ Every commit names the agent that wrote it.
 | A wording tweak meant to rescue one good question let 3 bad ones through in 100 checks. | Running the planted set again after the tweak. | Reverted. A bad question reaching a guest costs more than a good one dropped. |
 | The small model was the checker, because it has its own free limit. | Planted set: the small model got 173 of 175 right and kept one bad question. The large one got 200 of 200. | The large model now checks too. Both calls share one limit, so builds can take longer. |
 | Building both quizzes in a row hit the free limit, and the second fell back to plain questions. | Live run with both buildings. | Rate limits get more and longer waits than real failures. |
-| Guest links with tracking parameters failed, because the plan said to validate every input. | Code review. | Extra parameters are ignored. |
-| A guest who started a retake and left hid their first result from the front desk. | Code review. | The first result stays until the retake is finished. |
-| Unexpected server errors were not logged. | Code review. | They are logged, without the guest's private link. |
+| Guest links with tracking parameters failed, an unfinished retake hid the guest's first result from the front desk, and server errors were not logged. | Code review. | All three fixed. |
+| Retakes promised new questions but often repeated one the guest had just seen answered. And a guest who closed a retake could not get back to it from their link. | The review against the brief, and a run through the whole flow. | New questions first. The first link always opens the latest try. |
+| This README said an unsupported question "never reaches a guest". Then a rebuild kept a spare question about using the pool at 7:00 AM. It opens at 8:00. | The review against the brief, on a real AI quiz. | The claim was corrected. The weakness is still there. |
 | "You need to leave at 1:30 PM... How much will it cost?" had "$40 per hour" as the right answer, and no option with the total. Both checks passed it. | Reading the questions the first person to take the quiz got wrong. | The writer is told never to make the guest calculate. |
 | The container image did not build. npm ran a compile step for SQLite that needs Python, although the package ships ready-made binaries. | The first run on GitHub. My machine has Python, so it never failed there. | `.npmrc` skips that step, so nobody needs Python to run `npm ci`. |
 
-**Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass. In the last live run, all 15 AI questions had the right answer marked, but a parking question also had a "wrong" option that is arguably true. A person would catch that, which is why approval comes first in NOT BUILT.
+**Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass. In the last live run, all 13 AI questions were right when read against the rules. But earlier runs that day kept the pool question above, and a parking question with a "wrong" option that was arguably true, so one clean run proves little. A person would catch those, which is why approval comes first in NOT BUILT.
 
 ## TIME SPENT
 
-- **AI agents:** a little over 1 hour, from 12:57 to 14:07 on 15 December 2026 (Bogotá time): plan, build, review, live tests, README draft and the GitHub checks.
+- **AI agents:** about 2 hours on the clock, from 12:57 to 14:45 on 15 December 2026 (Bogotá time): plan, build, live tests, two reviews, the fixes they led to, and this README.
 - **Me:** [TICO: YOUR HOURS HERE BEFORE SENDING]
