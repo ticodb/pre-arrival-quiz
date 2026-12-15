@@ -29,11 +29,11 @@ export async function setup(t: TestContext, useModel = false) {
     const mode = state.mode
     if (mode === 'hang') { res.write('{"choices":'); return }
     if (mode === '429') return res.writeHead(429, { 'Retry-After': '0' }).end()
-    if (mode === '400') return res.writeHead(400).end('private response')
+    if (mode === '400' || mode === '401') return res.writeHead(Number(mode)).end('private response')
     if (mode === '500' || (check && mode === 'down')) return res.writeHead(500).end()
     const time = body.messages[1].content.includes('opens at 4:00 PM') ? '4 PM' : '3 PM'
     const good = { ruleIds: ['R1'], prompt: 'When does check-in start?', options: [time, '5 PM', '6 PM', '7 PM'], correct: [0] }
-    const verdict = { question: 0, supported: mode !== 'unsupported', correct: [mode === 'disagree' ? 1 : 0] }
+    const verdict = { question: 0, assumes: 'Check-in has a start time', supported: mode !== 'unsupported', correct: [mode === 'disagree' ? 1 : 0] }
     const questions = check ? (mode === 'missing' ? [] : [verdict]) : mode === 'mixed' ? [null, good] : [good]
     const content = mode === 'malformed' ? '{]' : JSON.stringify({ questions })
     res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 30, completion_tokens: 14 } }))

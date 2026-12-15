@@ -34,12 +34,15 @@ export async function askForJson(config: Config, request: {
         if (!res.ok) {
           await res.body?.cancel()
           outcome = 'HTTP ' + res.status
-          if (res.status !== 429 && res.status < 500) throw new LlmError(outcome)
+          // Groq answers 400 when the model's output breaks the schema, so 400 is worth one retry.
+          if (![400, 429].includes(res.status) && res.status < 500) throw new LlmError(outcome)
           const retry = res.headers.get('Retry-After')
           if (retry) {
             const ms = /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - Date.now()
-            if (Number.isFinite(ms)) delay = Math.min(10000, ms)
+            if (Number.isFinite(ms)) delay = Math.min(30_000, ms)
           }
+          // Free tiers refill over a minute and Retry-After is often too short. Only staff wait here, never a guest.
+          if (res.status === 429) delay = Math.max(delay, config.LLM_TIMEOUT_MS / 2)
         } else {
           const data = envelope.parse(await res.json())
           stats.promptTokens += data.usage?.prompt_tokens ?? 0
@@ -54,7 +57,8 @@ export async function askForJson(config: Config, request: {
         if (error instanceof LlmError) throw error
         outcome = signal.aborted ? 'timeout' : error instanceof TypeError ? 'network error' : 'invalid JSON response'
       }
-      if (tries === 2) throw new LlmError(outcome)
+      // A rate limit says when to come back, so it gets more tries than a failure does.
+      if (tries >= (outcome === 'HTTP 429' ? 5 : 2)) throw new LlmError(outcome)
       await pause(Math.max(0, delay))
     }
   } finally {

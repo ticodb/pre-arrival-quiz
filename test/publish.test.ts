@@ -3,7 +3,7 @@ import test from 'node:test'
 import { buildings, setup, staff } from './fixture.ts'
 import type { Stored } from '../src/quizzes.ts'
 
-for (const mode of ['good', 'mixed', 'malformed', '400', '429', '500', 'hang', 'disagree', 'unsupported', 'missing', 'down', 'no key']) {
+for (const mode of ['good', 'mixed', 'malformed', '400', '401', '429', '500', 'hang', 'disagree', 'unsupported', 'missing', 'down', 'no key']) {
   test('publish at both buildings: ' + mode, async t => {
     const { app, state } = await setup(t, mode !== 'no key')
     state.mode = mode
@@ -17,7 +17,7 @@ for (const mode of ['good', 'mixed', 'malformed', '400', '429', '500', 'hang', '
       assert.ok(core.every((q: Stored) => q.options.length === 4))
       assert.equal(report.accepted, mode === 'good' || mode === 'mixed' ? 1 : 0)
       assert.equal(report.core.llm, report.accepted)
-      assert.equal(state.calls.length, mode === 'no key' ? 0 : mode === 'down' ? 3 : mode === '400' ? 1 : 2)
+      assert.equal(state.calls.length, mode === 'no key' ? 0 : mode === 'down' ? 3 : mode === '401' ? 1 : mode === '429' ? 5 : 2)
       assert.ok(!JSON.stringify(report).includes('private response'))
       if (mode === 'mixed') assert.equal(report.rejected.length, 1)
       if (mode === 'down') assert.equal(report.rejected[0].reason, 'not checked: HTTP 500')
