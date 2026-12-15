@@ -203,3 +203,4 @@ For change-1, the meaning check got 42 of 42 planted pairs right (14 pairs, thre
 
 - **AI agents:** about 3 hours on the clock, from 12:57 to 15:50 on 15 December 2026 (Bogotá time), plus a last check and small fixes that evening. The first two went to the plan, build, live tests, two reviews and their fixes. The last one went to redesigning the pages.
 - **Me:** about 3 hours, during those same hours: decisions, choosing the design, and review.
+- **Change-1:** agents, about 50 minutes that evening. Me, about 30 minutes: deciding who gets an update and when, and trying it out.
