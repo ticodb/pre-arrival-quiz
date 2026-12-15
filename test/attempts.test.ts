@@ -62,8 +62,11 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
     for (const field of ['correct', 'points', 'rules']) assert.ok(!(field in q))
   }
   const single = core.find(q => q.type === 'single')!
-  for (const invalid of [[], ['a', 'a'], ['z'], ['a', 'b']])
-    assert.equal((await save(url, single, invalid)).statusCode, 422)
+  for (const invalid of [[], ['a', 'a'], ['z'], ['a', 'b']]) {
+    const result = await save(url, single, invalid)
+    assert.equal(result.statusCode, 422)
+    assert.equal(result.json().error.message, 'Choose one option.')
+  }
   const saved = await save(url, single, right(single))
   assert.equal(saved.statusCode, 200)
   assert.deepEqual((await save(url, single, right(single))).json(), saved.json())
@@ -73,6 +76,11 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
   assert.deepEqual(await get(url), saved.json())
 
   const missed = core.find(q => q.type === 'multiple')!
+  for (const invalid of [[], ['a'], ['a', 'a'], ['a', 'z'], ['a', 'b', 'c']]) {
+    const result = await save(url, missed, invalid)
+    assert.equal(result.statusCode, 422)
+    assert.equal(result.json().error.message, 'Choose 2 different options.')
+  }
   const partial = [right(missed)[0]!, ...wrong(missed)]
   const guestB = '/api/attempts/' + (await start('B')).json().attemptId
   const guestC = '/api/attempts/' + (await start('C')).json().attemptId

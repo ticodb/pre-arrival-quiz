@@ -88,9 +88,9 @@ export function attempts(config: Config, db: Db) {
     const { row, items } = load(id)
     const q = items.find(item => item.id === questionId)
     if (!q) throw new AppError(404, 'unknown_question', 'This question is not in your quiz.')
-    if (!selected.length || selected.length > q.correct.length || selected.some(s => !letters.includes(s))
-        || new Set(selected).size !== selected.length)
-      throw new AppError(422, 'invalid_selection', `Choose up to ${q.correct.length} different options.`)
+    const count = q.correct.length
+    if (selected.length !== count || new Set(selected).size !== count || selected.some(s => !letters.includes(s)))
+      throw new AppError(422, 'invalid_selection', count === 1 ? 'Choose one option.' : `Choose ${count} different options.`)
     const saved = JSON.stringify(selected.slice().sort())
     if (q.points !== null) {
       if (JSON.stringify(q.selected) !== saved) throw conflict('You already answered this question.')
