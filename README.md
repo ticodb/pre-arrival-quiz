@@ -16,16 +16,17 @@ You need Node 24 or newer.
 git clone https://github.com/ticodb/pre-arrival-quiz.git
 cd pre-arrival-quiz
 npm ci
-cp .env.example .env
 npm start
 ```
 
-1. Open http://localhost:3000/desk and paste the staff token printed in the terminal. Set `STAFF_TOKEN` in `.env` to keep the same one between runs.
-2. Pick a building, type a reservation code such as `HL-1001`, and press **Get link**. A building's first link also builds its quiz: under a second without an AI key, up to a minute with one.
+It starts with the settings in `.env.example`. To change any, copy that file to `.env` and edit the copy.
+
+1. Open http://localhost:3000/desk and paste the staff token printed in the terminal. To keep the same one between runs, set `STAFF_TOKEN` in `.env`.
+2. Pick a building, type a reservation code such as `HL-1001`, and press **Get link**. A building's first link also builds its quiz: under a second without an AI key, usually under a minute with one, and a few minutes if the free AI limit is hit.
 3. Open the link. That is the guest's quiz.
 4. Back on the desk page, see the result. The most missed list fills up as guests get answers wrong, so miss a few on purpose.
 
-**It runs without an AI key.** Questions then come straight from the rules text: correct, but plainer. For AI-written questions, get a free key at https://console.groq.com/keys and set `LLM_API_KEY`. Any server that speaks the OpenAI API and supports JSON schemas should work through `LLM_BASE_URL`; I tested Groq.
+**It runs without an AI key.** Questions then come straight from the rules text: correct, but plainer. For AI-written questions, get a free key at https://console.groq.com/keys and set `LLM_API_KEY` in `.env`. Any server that speaks the OpenAI API and supports JSON schemas should work through `LLM_BASE_URL`; I tested Groq.
 
 **Another building:** add `name=https://raw-markdown-url` to `HOUSE_RULES_URLS`, separated by a comma.
 
@@ -110,6 +111,7 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Guests see the right answer and the rule after each question.** The goal is that they learn it. That is also why only first attempts count in the most missed list.
 - **The pages should feel like the building.** I assumed high-end apartments, so after each answer the rule appears as a bronze house sign. It is still plain HTML and CSS, about 120 KB on a first visit, fonts included (open licences in `public/fonts`).
 - **A reservation code is enough to identify a guest.** No names, emails or phone numbers are stored.
+- **The pages have rules I would check with the building first.** Harbor Lofts charges for lost key cards, but guests seem to get in with a door code. "Between quiet hours, music and TV must not be heard" probably means *during* them. At Pine Court, visitors may "come until 9:00 PM", but it does not say when they leave. I published both files as they came. The app quizzes what a page says and does not notice rules that clash.
 - **The rules page is data, not instructions.** It is size-limited, shown as plain text, and the models are told to ignore instructions inside it.
 - **When the rules change, staff rebuild the quiz.** Guests who already started keep the questions they were given.
 - **A rules page is Markdown with a title, `#` headings, and rules as bullets or paragraphs, not tables.** The no-AI questions also need enough rules with numbers in them (times, prices, limits). If five good questions are not possible, nothing is published.
@@ -118,9 +120,9 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 
 In the order I would do them:
 
-1. **Someone approving a quiz before guests see it.** The checks are good, not perfect. The report they would need is already at `/api/buildings/:building/quiz`.
-2. **Sending the link.** Staff copy it by hand. Next step: create it from the booking system and text it.
-3. **Staff accounts.** There is one shared token.
+1. **Someone approving a quiz before guests see it.** The checks are good, not perfect, and a person would also catch rules that clash. How: a new table of approvals (saved quizzes never change), an Approve button on the front desk page, and links that only use the latest approved quiz. The report that person needs is already at `/api/buildings/:building/quiz`.
+2. **Sending the link.** Staff copy it by hand. How: when a booking is confirmed, the booking system calls `POST /api/attempts` and texts the link it gets back. Asking twice for the same reservation already returns the same link.
+3. **Staff accounts.** There is one shared token. How: staff sign in with the company account they already have, and each rebuild and approval keeps a name.
 4. **Rate limits** on the public pages.
 5. **Rebuilding when the rules page changes.** The publish call does nothing if the page is the same, so a daily scheduled call is enough.
 6. **More than one server.** SQLite and the lock that stops two builds at once both assume a single process. The next step is Postgres.
@@ -130,7 +132,7 @@ In the order I would do them:
 
 **What I would not call production-ready:** items 1 to 4. The scoring, the stored history and the fallback are built to last.
 
-**Comparing after a rebuild takes a person.** The most missed list follows questions, not rules, so to see if a reworded rule got clearer, staff compare the old and new question by hand.
+**Comparing after a rebuild takes a person.** The most missed list follows questions, not rules, so after a rebuild the old questions stay on the list, marked "in an earlier quiz", and staff compare old and new by hand.
 
 **Known limit:** without an AI key there are few spare questions, mostly in Pine Court. Of the 57 ways to not pass there, 3 leave too few for a retake, so the front desk goes over the rules instead. Another 23 repeat a question the guest already saw.
 
@@ -164,5 +166,5 @@ Every commit names the agent that wrote it.
 
 ## TIME SPENT
 
-- **AI agents:** about 3 hours on the clock, from 12:57 to 15:50 on 15 December 2026 (Bogotá time). The first two went to the plan, build, live tests, two reviews and their fixes. The last one went to redesigning the pages.
-- **Me:** about 3 hours: decisions, choosing the design, and review.
+- **AI agents:** about 3 hours on the clock, from 12:57 to 15:50 on 15 December 2026 (Bogotá time), plus a last check and small fixes that evening. The first two went to the plan, build, live tests, two reviews and their fixes. The last one went to redesigning the pages.
+- **Me:** about 3 hours, during those same hours: decisions, choosing the design, and review.

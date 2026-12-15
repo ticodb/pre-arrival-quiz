@@ -41,7 +41,8 @@ function missedQuestion(q) {
   if (q.mostChosenWrongOption)
     row.lastChild.append(element('p', 'Most picked wrong answer: ' + q.mostChosenWrongOption.text, 'picked'))
   const count = element('p', '', 'count')
-  count.append(element('b', `${q.missed} of ${q.asked}`), q.asked === 1 ? 'guest missed this' : 'guests missed this')
+  count.append(element('b', `${q.missed} of ${q.asked}`), q.asked === 1 ? 'guest missed this' : 'guests missed this',
+    q.inCurrentQuiz ? '' : ', in an earlier quiz')
   row.append(count)
   return row
 }
@@ -139,13 +140,13 @@ select.onchange = () => {
   send.reset()
   run('Loading guest results', refresh)
 }
-rebuild.onclick = () => run('Building a new quiz. This can take up to a minute. Keep this page open.', async () => {
+rebuild.onclick = () => run('Building a new quiz. This usually takes under a minute. Keep this page open.', async () => {
   await request(building() + '/quizzes', { force: true })
   await refresh()
 }, rebuild)
 send.onsubmit = event => {
   event.preventDefault()
-  const message = hasQuiz ? 'Preparing the link.' : "Building this building's first quiz. This can take up to a minute."
+  const message = hasQuiz ? 'Preparing the link.' : "Building this building's first quiz. This usually takes under a minute."
   run(message, async () => {
     const { url } = await request('attempts', { building: select.value, reservation: find('#code').value })
     await refresh()
