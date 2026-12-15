@@ -71,9 +71,22 @@ export function publisher(config: Config, db: Db) {
     })()
     return { created: true, quiz: quizView(db, building) }
   }
-  const pending = new Map<string, ReturnType<typeof run>>()
+  type Build = ReturnType<typeof run>
+  const pending = new Map<string, { running: Build, waiting?: Build }>()
+  function start(building: string, force: boolean) {
+    const running = run(building, force).finally(() => {
+      if (!pending.get(building)?.waiting) pending.delete(building)
+    })
+    pending.set(building, { running })
+    return running
+  }
+
   return function publishQuiz(building: string, { force = false } = {}) {
-    if (!pending.has(building)) pending.set(building, run(building, force).finally(() => pending.delete(building)))
-    return pending.get(building)!
+    const active = pending.get(building)
+    if (!active) return start(building, force)
+    if (!force) return active.running
+    const rebuild = () => start(building, true)
+    active.waiting ??= active.running.then(rebuild, rebuild)
+    return active.waiting
   }
 }

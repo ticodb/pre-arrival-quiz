@@ -15,6 +15,10 @@ export async function setup(t: TestContext, useModel = false) {
     response_format: { json_schema: { strict: boolean, schema: { additionalProperties: boolean } } } }[] }
   const server = createServer(async (req, res) => {
     if (req.method === 'GET') {
+      if (state.rules === 'fail once') {
+        state.rules = 'live'
+        return res.writeHead(503).end()
+      }
       if (state.rules === 'offline') return res.writeHead(503).end()
       if (state.rules === 'large') return res.end('ü'.repeat(110000))
       if (state.rules === 'html') return res.end('   <!DOCTYPE html>')

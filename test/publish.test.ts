@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildings, setup, staff } from './fixture.ts'
-import type { Stored } from '../src/quizzes.ts'
+import { publisher, type Stored } from '../src/quizzes.ts'
 
 for (const mode of ['good', 'mixed', 'malformed', '400', '401', '429', '500', 'hang', 'disagree', 'unsupported', 'missing', 'down', 'no key']) {
   test('publish at both buildings: ' + mode, async t => {
@@ -58,4 +58,20 @@ test('rules fetch limits, stale copy, shared publish, unchanged and forced revis
   assert.notEqual(forced.json().id, first.json().id)
   assert.match(forced.json().report.source, /last good copy/)
   assert.equal(db.prepare('SELECT * FROM rules_versions').all().length, 1)
+})
+
+for (const rules of ['live', 'fail once']) test('one forced rebuild waits for a running build: ' + rules, async t => {
+  const { config, db, state } = await setup(t)
+  const publish = publisher(config, db)
+  state.rules = rules
+  const first = publish('pine-court')
+  const forced = publish('pine-court', { force: true })
+  assert.equal(publish('pine-court', { force: true }), forced)
+  assert.equal(publish('pine-court'), first)
+  if (rules === 'fail once') await assert.rejects(first, /HTTP 503/)
+  else assert.notEqual((await first).quiz.id, (await forced).quiz.id)
+  const rebuilt = await forced
+  assert.ok(rebuilt.created)
+  assert.equal((await publish('pine-court')).quiz.id, rebuilt.quiz.id)
+  assert.equal(db.prepare('SELECT id FROM quizzes').all().length, rules === 'live' ? 2 : 1)
 })
