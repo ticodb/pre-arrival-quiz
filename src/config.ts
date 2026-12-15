@@ -18,7 +18,7 @@ const schema = z.object({
   LLM_BASE_URL: http.default('https://api.groq.com/openai/v1'),
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
-  LLM_CHECK_MODEL: z.string().default('openai/gpt-oss-20b'),
+  LLM_CHECK_MODEL: z.string().default('openai/gpt-oss-120b'),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().max(2147483647).default(20000),
   STAFF_TOKEN: z.string().optional(),
   NODE_ENV: z.string().optional(),

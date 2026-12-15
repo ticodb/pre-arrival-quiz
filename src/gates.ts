@@ -8,7 +8,8 @@ export const candidate = z.strictObject({
   ruleIds: z.array(z.string()).min(1).max(3),
   prompt: z.string().trim().min(1).max(199),
   options: z.array(z.string().trim().min(1).max(119)).length(4),
-  correct: indexes.min(1).max(3)
+  // At most two: with three right out of four, even the worst guess would score 2.67 of 4.
+  correct: indexes.min(1).max(2)
 })
 export type Rejection = { prompt?: string, reason: string }
 

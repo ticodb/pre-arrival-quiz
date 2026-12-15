@@ -61,7 +61,7 @@ test('individual gates reject unsupported values and invalid choices', () => {
   for (const bad of [
     { options: ['$250', '$5', '$8', '$9'] }, { options: ['47 hours', 'A', 'B', 'C'] },
     { ruleIds: ['R999'] }, { options: ['No deposit', 'NO   DEPOSIT.', 'B', 'C'] },
-    { options: ['No deposit', 'All of the above', 'B', 'C'] }, { correct: [4] }, { correct: [0, 0] },
+    { options: ['No deposit', 'All of the above', 'B', 'C'] }, { correct: [4] }, { correct: [0, 0] }, { correct: [0, 1, 2] },
     { correct: [] }, { prompt: 'a'.repeat(200) }, { options: ['A', 'B', 'C'] }
   ]) assert.equal(checkCandidate({ ...candidate, ...bad }, pine.rules).ok, false)
   assert.equal(checkCandidate(null, pine.rules).ok, false)

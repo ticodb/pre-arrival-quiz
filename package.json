@@ -9,7 +9,8 @@
     "start": "node --env-file-if-exists=.env src/server.ts",
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "eval": "node --env-file-if-exists=.env eval/run.ts"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",

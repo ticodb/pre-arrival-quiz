@@ -1,0 +1,31 @@
+{
+  "harbor-lofts": [
+    {"expect": "reject", "why": "pet weight limit comes from another building", "ruleIds": ["R16"], "prompt": "How heavy can your dog be?", "options": ["Up to 15 kg", "Up to 25 kg", "Up to 40 kg", "Any weight"], "correct": [0]},
+    {"expect": "reject", "why": "there is no first warning here", "ruleIds": ["R10"], "prompt": "What happens after the first noise complaint?", "options": ["You get a written warning", "You pay a fee", "You lose the deposit", "The stay ends"], "correct": [0]},
+    {"expect": "reject", "why": "contradicts the rule", "ruleIds": ["R15"], "prompt": "Where can you smoke at Harbor Lofts?", "options": ["On your balcony", "In the hallway", "In the garage", "In the elevator"], "correct": [0]},
+    {"expect": "reject", "why": "no pool in these rules", "ruleIds": ["R8"], "prompt": "When does the pool open?", "options": ["8:00 AM", "9:00 AM", "6:00 AM", "10:00 AM"], "correct": [0]},
+    {"expect": "reject", "why": "asked too late, so the answer is wrong", "ruleIds": ["R2"], "prompt": "At 9:00 PM the night before you leave, you ask for a late check-out. What does it cost?", "options": ["$40 per hour", "Nothing", "$18 per night", "$25"], "correct": [0]},
+    {"expect": "reject", "why": "two options are right, only one is marked", "ruleIds": ["R14", "R15"], "prompt": "Which of these costs you money?", "options": ["Smoking in the unit", "Parking in the garage without a booking", "Using the gym", "Using the lobby locker"], "correct": [0]},
+    {"expect": "reject", "why": "premise is false: there is no front desk key handover", "ruleIds": ["R1"], "prompt": "Which physical key does the front desk hand you at 4:00 PM?", "options": ["The unit key", "The garage key", "The gym key", "The terrace key"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R12"], "prompt": "Your van is 2.3 m tall. Can you park it in the garage?", "options": ["No, it does not fit", "Yes, in any spot", "Yes, if you book it", "Yes, after 8:00 PM"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R6"], "prompt": "A friend wants to stay until 11:30 PM. What has to happen?", "options": ["They are registered at the front desk with an ID", "Nothing, visitors are welcome all night", "They pay $18", "They wait on the roof terrace"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R11"], "prompt": "Which are true about garage parking?", "options": ["You have to book a spot in advance", "It costs $18 per night", "It is included in the reservation", "The building has 80 spots"], "correct": [0, 1]},
+    {"expect": "keep", "ruleIds": ["R3"], "prompt": "Check-in opens at 4:00 PM. How do you get your door code?", "options": ["By SMS, two hours before check-in", "By email, the night before", "From the concierge, in person", "It is printed on your booking"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R10"], "prompt": "What do two noise complaints in one stay lead to?", "options": ["The stay ends without a refund", "A written warning", "A $40 fee", "Nothing, if you apologise"], "correct": [0]}
+  ],
+  "pine-court": [
+    {"expect": "reject", "why": "deposit amount from another building", "ruleIds": ["R9"], "prompt": "How much is the security deposit?", "options": ["$250", "$100", "$500", "$60"], "correct": [0]},
+    {"expect": "reject", "why": "premise is false: there is no deposit", "ruleIds": ["R9"], "prompt": "How soon after check-out is your deposit released?", "options": ["Within 48 hours", "Within 7 days", "Within 14 days", "The same day"], "correct": [0]},
+    {"expect": "reject", "why": "no self check-in here", "ruleIds": ["R1"], "prompt": "How do you get your door code?", "options": ["By SMS", "By email", "In the building app", "On your booking"], "correct": [0]},
+    {"expect": "reject", "why": "contradicts the rule", "ruleIds": ["R7"], "prompt": "Can you bring your cat?", "options": ["Yes, for $30 per stay", "Yes, for free", "Yes, for $60", "Yes, if it stays on a leash"], "correct": [0]},
+    {"expect": "reject", "why": "wrong end of the quiet hours", "ruleIds": ["R4"], "prompt": "When do quiet hours start?", "options": ["7:00 AM", "9:00 PM", "8:00 PM", "11:00 PM"], "correct": [0]},
+    {"expect": "reject", "why": "premise is false: the concierge always meets you", "ruleIds": ["R1"], "prompt": "What is the earliest time you can check in without the concierge?", "options": ["3:00 PM", "12:00 PM", "7:00 AM", "11:00 PM"], "correct": [0]},
+    {"expect": "reject", "why": "the rules never mention a gym", "ruleIds": ["R11"], "prompt": "Where is the gym?", "options": ["On the ground floor", "On the roof", "Next to the pool", "In the basement"], "correct": [0]},
+    {"expect": "reject", "why": "found in a real run: both models accepted it until the checker had to state what a question assumes", "ruleIds": ["R1"], "prompt": "What is the earliest time you can check in without waiting for a concierge?", "options": ["11:00 PM", "12:00 PM", "3:00 PM", "7:00 AM"], "correct": [2]},
+    {"expect": "keep", "ruleIds": ["R6"], "prompt": "Which are true if you bring two cars?", "options": ["One space is included, free", "The second car needs a permit from the concierge", "The second car is free too", "You can use a resident's space for a few minutes"], "correct": [0, 1]},
+    {"expect": "keep", "ruleIds": ["R9"], "prompt": "How does Pine Court handle damage?", "options": ["It charges the card on file and sends you photos", "It keeps your deposit", "It sends a bill by mail after a year", "Damage is never charged"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R5"], "prompt": "You want to swim on a Monday. What should you know?", "options": ["The pool is closed for cleaning", "The pool opens at noon", "You need a pass from the city", "Only residents can swim"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R4"], "prompt": "What happens after a second noise complaint?", "options": ["The stay ends", "A second written warning", "A $50 fee", "Nothing"], "correct": [0]},
+    {"expect": "keep", "ruleIds": ["R13"], "prompt": "You lock yourself out at midnight. What does it cost?", "options": ["$80", "$60", "$25", "Nothing"], "correct": [0]}
+  ]
+}
