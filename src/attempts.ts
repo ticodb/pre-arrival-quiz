@@ -12,7 +12,7 @@ const letters = ['a', 'b', 'c', 'd']
 const conflict = (message: string) => new AppError(409, 'conflict', message)
 
 export function attempts(config: Config, db: Db) {
-  const latest = db.prepare<[string, string], Attempt>(`SELECT * FROM attempts WHERE building=? AND reservation=?
+  const latest = db.prepare<[string, string], Pick<Attempt, 'id' | 'number'>>(`SELECT id, number FROM attempts WHERE building=? AND reservation=?
     ORDER BY number DESC LIMIT 1`)
   function load(id: string) {
     const row = db.prepare<[string], Attempt & { quiz_id: string }>(`SELECT a.*,v.title FROM attempts a
@@ -49,10 +49,19 @@ export function attempts(config: Config, db: Db) {
     const bank = bankFor(db, current(db, row.building)!.id)
     const eligible = bank.filter(q => !q.rules.some(r => right.has(r)) &&
       (q.rules.every(r => missed.has(r)) || q.rules.every(r => !missed.has(r))))
-    const priority = (q: Stored) => 10 * Number(missed.has(q.rules[0]!)) +
-      5 * Number(!items.some(old => old.prompt === q.prompt)) + q.risk
-    return eligible.sort((a, b) => priority(b) - priority(a)).slice(0, config.QUIZ_LENGTH)
-      .sort((a, b) => a.risk - b.risk)
+    const seen = new Set(items.map(q => q.prompt))
+    eligible.sort((a, b) => Number(missed.has(b.rules[0]!)) - Number(missed.has(a.rules[0]!)) ||
+      Number(seen.has(a.prompt)) - Number(seen.has(b.prompt)) || b.risk - a.risk)
+    const used = new Set<string>()
+    const distinct: Stored[] = [], repeats: Stored[] = []
+    for (const q of eligible) {
+      if (q.rules.some(r => used.has(r))) repeats.push(q)
+      else {
+        distinct.push(q)
+        q.rules.forEach(r => used.add(r))
+      }
+    }
+    return [...distinct, ...repeats].slice(0, config.QUIZ_LENGTH).sort((a, b) => a.risk - b.risk)
   }
 
   function getAttempt(id: string) {

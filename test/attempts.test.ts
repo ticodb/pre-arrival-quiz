@@ -104,9 +104,14 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
   assert.equal((await retake(url)).json().id, retry.id)
   assert.equal((await start('A')).json().attemptId, retry.id)
   const second = '/api/attempts/' + retry.id
+  const reviewed = new Set<string>()
   for (const item of retry.questions) {
     const q = rebuilt.json().questions.find((q: Stored) => q.id === item.id)
-    assert.ok(q.rules.every((rule: string) => !single.rules.includes(rule)))
+    for (const rule of q.rules) {
+      assert.ok(!single.rules.includes(rule))
+      assert.ok(!reviewed.has(rule))
+      reviewed.add(rule)
+    }
     assert.equal((await save(second, q, right(q))).statusCode, 200)
   }
   assert.equal((await get(second)).score, 4)
