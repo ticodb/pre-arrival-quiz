@@ -21,7 +21,7 @@ h2, legend { font-size: clamp(1.25rem, 3vw, 1.55rem); font-weight: 650 }
 legend { padding: 0; margin-bottom: 0; max-width: 100% }
 p { margin: 8px 0 16px }
 header > :last-child, article > :last-child { margin-bottom: 0 }
-a, summary, #step > strong, #feedback h2 { color: var(--accent) }
+a, summary, #step > strong, .success { color: var(--accent) }
 summary { cursor: pointer; padding-block: 8px }
 blockquote { margin: 12px 0; padding: 16px; border-radius: 8px; background: #eaf1ed }
 button, input, select, fieldset label {
@@ -41,6 +41,8 @@ fieldset input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none
 fieldset:enabled label:has(:checked), .right { border-color: var(--accent); background: #e4efea }
 label strong { display: block; font-size: .9rem }
 .right strong { color: var(--accent) }
+.wrong { border-color: #b3261e; background: #fbeceb }
+.wrong strong, .miss { color: #8f1d17 }
 #feedback:not(:empty) { margin-top: 24px }
 form, #controls, #link { display: flex; flex-wrap: wrap; align-items: end; gap: 16px }
 #controls { justify-content: space-between }

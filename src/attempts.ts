@@ -17,7 +17,7 @@ export function attempts(config: Config, db: Db) {
   function load(id: string) {
     const row = db.prepare<[string], Attempt & { quiz_id: string }>(`SELECT a.*,v.title FROM attempts a
       JOIN quizzes q ON q.id=a.quiz_id JOIN rules_versions v ON v.id=q.rules_version_id WHERE a.id=?`).get(id)
-    if (!row) throw new AppError(404, 'unknown_attempt', 'We could not find this quiz. Check your link.')
+    if (!row) throw new AppError(404, 'unknown_attempt', 'We could not find this quiz. Check the link you were sent, or ask the front desk for a new one.')
     const bank = bankFor(db, row.quiz_id)
     const items = db.prepare<[string], { question_id: string, position: number, weight: number,
       points: number | null, selected_json: string }>(`SELECT * FROM attempt_questions
@@ -72,7 +72,8 @@ export function attempts(config: Config, db: Db) {
     const last = latest.get(row.building, row.reservation)!
     const retakeId = row.number === 1 && last.number === 2 ? last.id : null
     return {
-      id, retakeId, building: row.title, number: row.number, score: row.score, passed: row.passed === null ? null : !!row.passed,
+      id, retakeId, building: row.title, number: row.number, passMark: row.pass_mark,
+      score: row.score, passed: row.passed === null ? null : !!row.passed,
       canRetake: row.passed === 0 && row.number === 1 && !retakeId && nextBank(row, items).length >= 5,
       questions: items.map(q => ({
         id: q.id, position: q.position, type: q.type, choose: q.correct.length, prompt: q.prompt, section: q.section,

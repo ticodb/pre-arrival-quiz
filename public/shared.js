@@ -29,5 +29,8 @@ export async function api(url, method = 'GET', body, token) {
 
 export function showError(error, retry) {
   const message = error.status ? error.message : 'We could not connect. Check your connection and try again.'
-  find('#error').replaceChildren(element('p', message), button('Try again', retry))
+  find('#intro')?.replaceChildren()
+  const alert = find('#error')
+  alert.replaceChildren(element('p', message))
+  if (error.status !== 404) alert.append(button('Try again', retry))
 }

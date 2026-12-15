@@ -55,6 +55,8 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
   const quiz = await get(base + '/quiz')
   const core: Stored[] = quiz.questions.filter((q: Stored) => q.corePosition)
   assert.equal(initial.questions.length, 6)
+  fixture.config.PASS_MARK = 3.5
+  assert.equal((await get(url)).passMark, 3)
   assert.equal((await get(base + '/results'))[0].status, 'not started')
   assert.equal((await retake(url)).statusCode, 409)
   for (const q of initial.questions) {
@@ -113,6 +115,7 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
 
   const retry = (await retake(url)).json()
   assert.equal(retry.number, 2)
+  assert.equal(retry.passMark, 3.5)
   assert.equal(retry.retakeId, null)
   assert.deepEqual(await get(url), { ...failed, canRetake: false, retakeId: retry.id })
   assert.equal((await retake(url)).json().id, retry.id)

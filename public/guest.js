@@ -9,8 +9,11 @@ function focus(node) {
   node.scrollIntoView({ block: 'nearest' })
 }
 
+// Drop floating-point noise before rounding down (1.16 * 25 is just under 29).
+const percent = value => Number((value * 25).toPrecision(15))
+
 function show(attempt) {
-  const { building, questions, score, passed, canRetake } = attempt
+  const { building, questions, score, passMark, passed, canRetake } = attempt
   step.replaceChildren()
   feedback.replaceChildren()
   find('#error').replaceChildren()
@@ -19,11 +22,12 @@ function show(attempt) {
   find('h1').textContent = q ? building : passed ? "You're all set for " + building : 'A few rules to go over'
   find('#intro').textContent = q ? (q.position === 1
     ? count + ' quick questions about the house rules. It takes about two minutes.' : '')
-    : 'Score: ' + Number(score.toFixed(2)) + ' out of 4'
+    : `You scored ${Math.floor(percent(score))}%. The goal is ${percent(passMark)}%.`
   if (!q) {
     if (!passed) step.append(element('p', 'This does not affect your booking. The front desk will go over these with you at check-in.'))
     const missed = questions.filter(item => item.answer.points < 4).flatMap(item => item.answer.rules)
     if (missed.length) step.append(element('h2', 'Rules to review'))
+    else step.append(element('p', 'You know the rules that matter for your stay. See you at check-in.'))
     for (const rule of new Set(missed)) step.append(element('blockquote', rule))
     if (canRetake) step.append(button('Try again', async event => {
       event.currentTarget.disabled = true
@@ -70,11 +74,16 @@ function show(attempt) {
       for (const input of inputs) {
         if (correct.includes(input.value)) {
           input.parentNode.className = 'right'
-          input.nextSibling.append(element('strong', 'Correct answer'))
-        } else if (input.checked) input.nextSibling.append(element('strong', 'Your answer'))
+          input.nextSibling.append(element('strong', input.checked ? 'Your answer: correct' : 'Correct answer'))
+        } else if (input.checked) {
+          input.parentNode.className = 'wrong'
+          input.nextSibling.append(element('strong', 'Your answer: not correct'))
+        }
       }
       check.remove()
       const verdict = element('h2', points === 4 ? "That's right" : points ? 'Partly right' : 'Not quite')
+      if (points === 4) verdict.className = 'success'
+      if (points === 0) verdict.className = 'miss'
       feedback.append(verdict, element('strong', 'The house rule'))
       for (const rule of rules) feedback.append(element('blockquote', rule))
       feedback.append(button(saved.score === null ? 'Next question' : 'See my result', () => show(saved)))
