@@ -49,7 +49,7 @@ export async function askForJson(config: Config, request: {
           stats.completionTokens += data.usage?.completion_tokens ?? 0
           const content = JSON.parse(data.choices[0]!.message.content)
           // Keep good items even if the provider violates its strict schema on one item.
-          const items = z.array(z.unknown()).parse(content[list])
+          const items = z.object({ [list]: z.array(z.unknown()) }).parse(content)[list]!
           outcome = 'ok'
           return { items, stats }
         }

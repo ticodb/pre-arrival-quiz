@@ -117,7 +117,7 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Retakes:** one, only after not passing, saved as a second attempt that never changes the first.
 - **What is frozen:** questions, options, right answers, order and weights from the moment the attempt is created, and each answer once it is checked.
 - **The "most missed" list:** once a week, reword the top rule on the rules page, put it first in the pre-arrival message, rebuild the quiz, and see if fewer guests miss it.
-- **Rule updates.** Skip edits that only change the wording. If a booking says nothing about a car, pets or children, send the relevant update.
+- **A rule changes after the guest got the pre-arrival message:** the guest gets one update, only if the change affects their stay. A new wording with the same meaning sends nothing. If the booking does not say whether they have a car, pets or children, they get it, because one extra text costs less than a tow or a fee. Nobody approves it first: code copies the building's own text, and no AI writes to the guest.
 
 ## ASSUMPTIONS
 
@@ -133,6 +133,8 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Guests see the right answer and the rule after each question.** The goal is that they learn it. That is also why only first attempts count in the most missed list.
 - **The pages should feel like the building.** I assumed high-end apartments, so after each answer the rule appears as a bronze house sign. It is still plain HTML and CSS, about 120 KB on a first visit, fonts included (open licences in `public/fonts`).
 - **A reservation code identifies a guest within a building.** For updates the booking system also supplies stay dates and, when known, whether the guest has a car, pets or children. We store no names, emails or phone numbers. The booking system must handle cancellations and stop messages for cancelled stays.
+- **Creating the link counts as sending the pre-arrival message.** The app does not text guests, so the link is the closest thing it knows. The rules a guest was told are the ones their quiz was built from.
+- **When in doubt, the guest gets the update.** Only a rule that is clearly about cars, pets, children or check-in is kept from guests it does not touch. "Smoking is allowed only behind the parking lot" goes to everyone.
 - **Adding a car later.** If a guest adds a car after an update was sent, they miss any parking changes made before that update.
 - **The pages have rules I would check with the building first.** Harbor Lofts charges for lost key cards, but guests seem to get in with a door code. "Between quiet hours, music and TV must not be heard" probably means *during* them. At Pine Court, visitors may "come until 9:00 PM", but it does not say when they leave. I published both files as they came. The app quizzes what a page says and does not notice rules that clash.
 - **The rules page is data, not instructions.** It is size-limited, shown as plain text, and the models are told to ignore instructions inside it.
