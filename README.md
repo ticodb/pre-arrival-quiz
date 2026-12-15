@@ -147,5 +147,5 @@ Every commit names the agent that wrote it.
 
 ## TIME SPENT
 
-- **AI agents:** about 1 hour, from 12:57 to 13:54 on 15 December 2026 (Bogotá time): plan, build, review, live tests and README draft.
+- **AI agents:** a little over 1 hour, from 12:57 to 14:06 on 15 December 2026 (Bogotá time): plan, build, review, live tests, README draft and the GitHub checks.
 - **Me:** [TICO: YOUR HOURS HERE BEFORE SENDING]
