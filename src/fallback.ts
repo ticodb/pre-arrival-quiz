@@ -15,19 +15,21 @@ function shift(clock: string, hours: number) {
 
 function alternatives(value: string, prefix: string) {
   const offsets = [1, 2, 3, 4, 5, 6, 7, 8]
-  if (/[:]|[ap]m\b/i.test(value))
-    return offsets.map(n => value.replace(new RegExp(time, 'gi'), clock => shift(clock, /after $|past $/i.test(prefix) ? -n : n)))
+  if (/:|[ap]m\b/i.test(value)) {
+    const deltas = /(?:after|past) $/i.test(prefix) ? [-1, -2, -3, -4] : [1, -1, 2, -2, 3, -3, 4]
+    return deltas.map(n => value.replace(new RegExp(time, 'gi'), clock => shift(clock, n)))
+  }
   if (/^[$€£]/.test(value)) {
     const amount = Number(value.slice(1).replace(/,/g, ''))
     return [0.5, 1.5, 2, 3, 4].map(scale => value[0] + (amount * scale).toFixed(Number.isInteger(amount * scale) ? 0 : 2))
   }
-  const [token] = value.split(' ')
-  const count = words.includes(token!.toLowerCase()) ? words.indexOf(token!.toLowerCase()) : Number(token)
-  const unit = value.slice(token!.length)
+  const token = value.split(' ')[0]!
+  const count = words.includes(token.toLowerCase()) ? words.indexOf(token.toLowerCase()) : Number(token)
+  const unit = value.slice(token.length)
   return offsets.map(i => {
-    const changed = /(?:within|taller than) $/i.test(prefix) ? count - i * (count < 4 ? 0.1 : 1) : count + i
-    let label = words.includes(token!.toLowerCase()) ? words[changed] ?? String(changed)
-      : changed.toFixed(token!.split('.')[1]?.length ?? 0)
+    const changed = /taller than $/i.test(prefix) ? count - i / 10 : count + i
+    let label = words.includes(token.toLowerCase()) ? words[changed] ?? String(changed)
+      : changed.toFixed(token.split('.')[1]?.length ?? 0)
     if (/^[A-Z]/.test(token!)) label = label[0]!.toUpperCase() + label.slice(1)
     return label + (count === 1 && !/ (kg|m|ft|people)$/i.test(unit) ? unit + 's' : unit)
   })
@@ -40,7 +42,7 @@ export function fallback({ title, rules }: Page) {
     const facts = factsIn(rule.text)
     for (const sentence of rule.text.split(/(?<=[.!?])\s+/)) {
       if (sentence.length > 220 || sentence.split(/\s+/).length < 6 ||
-        /^(it|this|that|they|the second)\b|before that|it can be|24 hours a day|^Instead,|^Anyone staying past|^After [0-9]/i.test(sentence)) continue
+        /^(it|this|that|they|the second)\b|before that|it can be|24 hours a day|^Instead,|^After [0-9]/i.test(sentence)) continue
       const value = [money, range, time, quantity].map(pattern => new RegExp(pattern, 'i').exec(sentence)?.[0]).find(Boolean)
       if (!value) continue
       const wrong = alternatives(value, sentence.slice(0, sentence.indexOf(value))).filter(v => ![...factsIn(v)].some(f => facts.has(f))).slice(0, 3)
@@ -58,7 +60,8 @@ export function fallback({ title, rules }: Page) {
   // Use short, independent statements so the four choices fit on a phone.
   const short = statements.sort((a, b) => a.sentence.length - b.sentence.length)
     .filter((s, i, all) => all.findIndex(t => t.rule === s.rule) === i)
-  if (short.length >= 4) {
+  // Four distinct sources for a multiple must still leave room for four singles.
+  if (short.length >= 8) {
     const group = short.slice(0, 4)
     const texts = group.map(s => s.rule.text)
     bank.push(shuffleOptions({

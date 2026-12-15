@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const http = z.url({ protocol: /^https?$/ })
+const http = z.url({ protocol: /^https?$/ }).refine(url => /^https?:\/\/[^/\s]+/i.test(url))
 const sources = z.string().transform((list, ctx) => {
   const urls = new Map<string, string>()
   for (const entry of list.split(',')) {

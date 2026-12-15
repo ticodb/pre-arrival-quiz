@@ -15,7 +15,15 @@ const reservation = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)
 const digest = (text: string) => createHash('sha256').update(text).digest()
 
 export function buildApp({ config, db }: { config: Config, db: Db }) {
-  const app = Fastify({ logger: false, bodyLimit: 8192 })
+  const headers = { 'Content-Security-Policy': "default-src 'self'", 'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' }
+  const app = Fastify({
+    logger: false, bodyLimit: 8192,
+    frameworkErrors(error, _, reply) {
+      reply.raw.writeHead(error.statusCode ?? 400, { ...headers, 'Content-Type': 'application/json' })
+      reply.raw.end(JSON.stringify({ error: { code: 'bad_request', message: 'Invalid request.' } }))
+    }
+  })
   const publishQuiz = publisher(config, db)
   const { startAttempt, getAttempt, answer, retake } = attempts(config, db)
   const buildings = [...config.HOUSE_RULES_URLS.keys()]
@@ -26,8 +34,7 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
   }
 
   app.addHook('onRequest', async (_, reply) => {
-    reply.headers({ 'Content-Security-Policy': "default-src 'self'", 'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' })
+    reply.headers(headers)
   })
   app.addHook('preValidation', async request => {
     z.strictObject({}).parse(request.query)

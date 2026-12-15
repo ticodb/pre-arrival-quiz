@@ -7,7 +7,7 @@ import { pickQuestions, type Question } from './questions.ts'
 import { fetchRules, parseRules } from './rules.ts'
 
 export type Stored = Question & { id: string, corePosition: number | null }
-type Row = Stored & { options_json: string, correct_json: string, rules_json: string }
+type Row = Omit<Stored, 'options' | 'correct' | 'rules'> & { options_json: string, correct_json: string, rules_json: string }
 export function bankFor(db: Db, quizId: string): Stored[] {
   return db.prepare<[string], Row>(`SELECT id, core_position AS corePosition, type, prompt, options_json,
     correct_json, section, rules_json, risk, origin FROM questions WHERE quiz_id=?

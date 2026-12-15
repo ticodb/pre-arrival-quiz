@@ -36,7 +36,10 @@ export async function askForJson(config: Config, request: {
           outcome = 'HTTP ' + res.status
           if (res.status !== 429 && res.status < 500) throw new LlmError(outcome)
           const retry = res.headers.get('Retry-After')
-          if (retry) delay = Math.min(10000, (Number(retry) * 1000 || Date.parse(retry) - Date.now()) || delay)
+          if (retry) {
+            const ms = /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - Date.now()
+            if (Number.isFinite(ms)) delay = Math.min(10000, ms)
+          }
         } else {
           const data = envelope.parse(await res.json())
           stats.promptTokens += data.usage?.prompt_tokens ?? 0

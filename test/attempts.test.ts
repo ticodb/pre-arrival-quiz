@@ -21,6 +21,9 @@ test('staff endpoints require the token and pages set privacy headers', async t 
     assert.equal(result.headers['referrer-policy'], 'no-referrer')
     assert.equal(result.headers['x-content-type-options'], 'nosniff')
   }
+  const malformed = await app.inject({ url: '/q/private-link%' })
+  assert.equal(malformed.json().error.code, 'bad_request')
+  assert.ok(!malformed.body.includes('private-link'))
   const result = await app.inject({ method: 'POST', url: '/api/attempts', headers: staff,
     payload: { building: 'pine-court', reservation: 'invalid code' } })
   assert.equal(result.statusCode, 422)

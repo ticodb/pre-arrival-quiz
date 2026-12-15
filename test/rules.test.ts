@@ -89,3 +89,8 @@ for (const page of [harbor, pine, third]) test('deterministic options and distin
   assert.deepEqual(core.map(q => q.risk), core.map(q => q.risk).sort())
   assert.equal(riskOf('Cars', ['You may be towed.']), 4)
 })
+
+test('a five-rule page can still publish five independent questions', () => {
+  const bank = fallback({ ...third, rules: third.rules.slice(0, 5) })
+  assert.equal(pickQuestions(bank, 6).length, 5)
+})
