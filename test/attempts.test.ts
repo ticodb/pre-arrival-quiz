@@ -13,7 +13,7 @@ test('staff endpoints require the token and pages set privacy headers', async t 
     assert.equal(result.statusCode, 401)
     assert.equal(result.json().error.code, 'unauthorized')
   }
-  for (const url of ['/desk', '/q/' + crypto.randomUUID(), '/healthz', '/api/buildings']) {
+  for (const url of ['/desk', '/q/' + crypto.randomUUID(), '/healthz', '/favicon.ico', '/api/buildings']) {
     const result = await app.inject({ url, headers: staff })
     assert.equal(result.statusCode, 200)
     assert.equal(result.headers['cache-control'], 'no-store')

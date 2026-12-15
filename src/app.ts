@@ -89,6 +89,7 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
 
   const file = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url))
   app.get('/q/:attemptId', (_, reply) => reply.type('text/html').send(file('guest.html')))
+  app.get('/favicon.ico', (_, reply) => reply.type('image/x-icon').send(file('favicon.ico')))
   app.get('/desk', (_, reply) => reply.type('text/html').send(file('desk.html')))
   for (const name of ['guest.js', 'desk.js', 'shared.js', 'style.css'])
     app.get('/' + name, (_, reply) => reply.type(name.endsWith('css') ? 'text/css' : 'text/javascript').send(file(name)))
