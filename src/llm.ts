@@ -1,0 +1,61 @@
+import { setTimeout as pause } from 'node:timers/promises'
+import { z } from 'zod'
+import type { Config } from './config.ts'
+
+export class LlmError extends Error {}
+export type Stats = { model: string, ms: number, promptTokens: number, completionTokens: number, tries: number }
+const envelope = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
+  usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).partial().optional()
+})
+
+export async function askForJson(config: Config, request: {
+  model: string, schemaName: string, schema: z.ZodType, system: string, user: string, maxTokens: number
+}) {
+  const { model, schemaName, schema, system, user, maxTokens } = request
+  const started = Date.now()
+  const stats: Stats = { model, ms: 0, promptTokens: 0, completionTokens: 0, tries: 0 }
+  const body = JSON.stringify({
+    model, temperature: 0.2, max_completion_tokens: maxTokens,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    response_format: { type: 'json_schema', json_schema: { name: schemaName, strict: true, schema: z.toJSONSchema(schema) } }
+  })
+  let outcome = 'ok'
+  try {
+    for (let tries = 1; ; tries++) {
+      stats.tries = tries
+      const signal = AbortSignal.timeout(config.LLM_TIMEOUT_MS)
+      let delay = 200
+      try {
+        const res = await fetch(config.LLM_BASE_URL.replace(/\/$/, '') + '/chat/completions', {
+          method: 'POST', signal, body,
+          headers: { Authorization: 'Bearer ' + config.LLM_API_KEY, 'Content-Type': 'application/json' }
+        })
+        if (!res.ok) {
+          await res.body?.cancel()
+          outcome = 'HTTP ' + res.status
+          if (res.status !== 429 && res.status < 500) throw new LlmError(outcome)
+          const retry = res.headers.get('Retry-After')
+          if (retry) delay = Math.min(10000, (Number(retry) * 1000 || Date.parse(retry) - Date.now()) || delay)
+        } else {
+          const data = envelope.parse(await res.json())
+          stats.promptTokens += data.usage?.prompt_tokens ?? 0
+          stats.completionTokens += data.usage?.completion_tokens ?? 0
+          const content = JSON.parse(data.choices[0]!.message.content)
+          // Keep good questions even if the provider violates its strict schema on one item.
+          const parsed = z.object({ questions: z.array(z.unknown()) }).parse(content)
+          outcome = 'ok'
+          return { questions: parsed.questions, stats }
+        }
+      } catch (error) {
+        if (error instanceof LlmError) throw error
+        outcome = signal.aborted ? 'timeout' : error instanceof TypeError ? 'network error' : 'invalid JSON response'
+      }
+      if (tries === 2) throw new LlmError(outcome)
+      await pause(Math.max(0, delay))
+    }
+  } finally {
+    stats.ms = Date.now() - started
+    console.log(JSON.stringify({ ...stats, outcome }))
+  }
+}
