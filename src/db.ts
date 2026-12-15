@@ -63,6 +63,7 @@ export function openDb(path: string) {
   const db = new Database(path)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
+  db.pragma('recursive_triggers = ON') // REPLACE must also fire the delete guards.
   db.exec(schema)
   for (const table of ['rules_versions', 'quizzes', 'questions', 'attempts', 'attempt_questions', 'answers', 'updates', 'wording_checks']) {
     for (const action of ['DELETE', 'UPDATE']) {

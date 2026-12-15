@@ -70,7 +70,8 @@ test('one waiting id survives a repeat, marking it twice is safe and sent rows a
   assert.deepEqual(await run(), { toSend: [], skipped: [skip('A', 'Nothing changed')] })
   assert.deepEqual(await list(), { toSend: [], sent: [row] })
   await sent('unknown', 404)
-  for (const sql of ['UPDATE updates SET sent_at=NULL', 'DELETE FROM updates'])
+  for (const sql of ['UPDATE updates SET sent_at=NULL', 'DELETE FROM updates',
+    'INSERT OR REPLACE INTO updates SELECT * FROM updates'])
     assert.throws(() => fixture.db.exec(sql), /immutable record/)
 })
 
@@ -159,7 +160,8 @@ test('one cached verdict covers two guests and later runs without another model 
   assert.deepEqual(await run(), result)
   assert.deepEqual(state.wordingCalls, [{ model: 'checker', pairs: [{ index: 0,
     before: 'Lost key cards cost $25 each.', after: 'The fee for a lost key card is $25 each.' }] }])
-  for (const sql of ['UPDATE wording_checks SET same=0', 'DELETE FROM wording_checks'])
+  for (const sql of ['UPDATE wording_checks SET same=0', 'DELETE FROM wording_checks',
+    'INSERT OR REPLACE INTO wording_checks SELECT * FROM wording_checks'])
     assert.throws(() => fixture.db.exec(sql), /immutable record/)
 })
 
@@ -225,4 +227,19 @@ test('an update marked sent during a wording check changes the baseline for the 
   const next = (await run()).toSend[0]
   assert.match(next.message, /Parties and events are allowed/)
   assert.doesNotMatch(next.message, /Parking/)
+})
+
+test('a slow wording check cannot replace a newer update', async t => {
+  const { state, book, run, list } = await desk(t, true)
+  await book('A')
+  state.wording = async () => {
+    await run(higher)
+    return [{ ...same, same: false, difference: 'Parties allowed' }]
+  }
+  const slow = await run(original.replace('Parties and events are not allowed', 'Parties and events are allowed'))
+  assert.deepEqual(slow.toSend, [])
+  const { toSend } = await list()
+  assert.equal(toSend.length, 1)
+  assert.match(toSend[0].message, /\$22/)
+  assert.doesNotMatch(toSend[0].message, /Parties/)
 })
