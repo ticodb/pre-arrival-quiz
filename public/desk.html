@@ -4,41 +4,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Front desk | House rules</title>
 <link rel="stylesheet" href="/style.css">
-<main>
-  <header>
+<body class="desk">
+<header class="wall">
+  <form id="login">
     <h1>Front desk</h1>
-    <form id="login">
-      <label>Staff token<input id="token" type="password" required></label>
-      <button>Sign in</button>
-    </form>
-    <div id="controls" hidden>
-      <label>Building<select></select></label>
-      <button id="rebuild">Rebuild quiz</button>
+    <label>Staff token<input id="token" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+  <div id="controls" hidden>
+    <div>
+      <label>Building<span class="picker"><select></select></span></label>
+      <p id="summary"></p>
     </div>
-    <p id="status" role="status"></p>
-    <div id="about" hidden>
-      <div id="built"></div>
-      <div id="note">A rebuild uses the current rules page. Guests who already started keep their questions.</div>
-    </div>
-  </header>
-  <div id="error" role="alert"></div>
-  <div id="reports" hidden>
-    <section>
-      <h2>Send a quiz</h2>
+    <div id="reservation" hidden>
       <form id="send">
         <label>Reservation code<input required id="code" maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" autocomplete="off"></label>
         <button>Get link</button>
       </form>
       <p id="link-status" role="status"></p>
       <div id="link" aria-live="polite"></div>
-    </section>
-    <section>
-      <h2>Guests</h2>
-      <div id="columns" aria-hidden="true"><span>Reservation</span><span>Status</span><span>Score</span></div>
-      <div id="guests"></div>
-    </section>
-    <section><h2>Most missed rules</h2><div id="missed"></div></section>
+    </div>
+    <div id="about" hidden>
+      <div><span id="built"></span><button id="rebuild">Rebuild quiz</button></div>
+      <p>A rebuild uses the current rules page. Guests who already started keep their questions.</p>
+    </div>
   </div>
+  <p id="status" role="status"></p>
+  <div id="error" role="alert"></div>
+</header>
+<main id="reports" hidden>
+  <section><h2>Guests</h2><div id="guests"></div></section>
+  <section><h2>Most missed rules</h2><div id="missed"></div></section>
 </main>
 <script type="module" src="/desk.js"></script>
+</body>
 </html>

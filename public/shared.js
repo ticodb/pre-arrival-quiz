@@ -1,7 +1,10 @@
+import { symbol } from './symbols.js'
+
 export const find = selector => document.querySelector(selector)
 
-export function element(tag, text = '') {
+export function element(tag, text = '', className = '') {
   const node = document.createElement(tag)
+  if (className) node.className = className
   node.textContent = text
   return node
 }
@@ -27,10 +30,39 @@ export async function api(url, method = 'GET', body, token) {
   return data
 }
 
+export function errorMessage(error) {
+  return error.status ? error.message : 'We could not connect. Check your connection and try again.'
+}
+
 export function showError(error, retry) {
-  const message = error.status ? error.message : 'We could not connect. Check your connection and try again.'
-  find('#intro')?.replaceChildren()
   const alert = find('#error')
-  alert.replaceChildren(element('p', message))
+  alert.replaceChildren(element('p', errorMessage(error)))
   if (error.status !== 404) alert.append(button('Try again', retry))
+}
+
+const FACT = /(\$\d[\d,.]*\d?(?: per \w+)?|\d{1,2}:\d{2} [AP]M(?: (?:to|and) \d{1,2}:\d{2} [AP]M)?|\b\d+ (?:days|hours|kg)\b)/g
+
+export function ruleText(text) {
+  const line = element('p', '', 'rule')
+  text.split(FACT).forEach((part, i) => line.append(i % 2 ? element('b', part) : part))
+  return line
+}
+
+export function rulesBySection(questions) {
+  const sections = new Map()
+  for (const { section, rules } of questions) {
+    if (!sections.has(section)) sections.set(section, new Set())
+    for (const rule of rules) sections.get(section).add(rule)
+  }
+  return sections
+}
+
+export function entry(section, rules, prompt) {
+  const row = element('article')
+  const text = element('div')
+  text.append(element('h3', section))
+  if (prompt) text.append(element('p', prompt, 'prompt'))
+  for (const rule of rules) text.append(ruleText(rule))
+  row.append(symbol(section), text)
+  return row
 }

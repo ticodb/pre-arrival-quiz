@@ -91,7 +91,13 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
   app.get('/q/:attemptId', (_, reply) => reply.type('text/html').send(file('guest.html')))
   app.get('/favicon.ico', (_, reply) => reply.type('image/x-icon').send(file('favicon.ico')))
   app.get('/desk', (_, reply) => reply.type('text/html').send(file('desk.html')))
-  for (const name of ['guest.js', 'desk.js', 'shared.js', 'style.css'])
+  for (const name of ['guest.js', 'desk.js', 'shared.js', 'symbols.js', 'style.css'])
     app.get('/' + name, (_, reply) => reply.type(name.endsWith('css') ? 'text/css' : 'text/javascript').send(file(name)))
+  for (const [name, type] of Object.entries({
+    'fonts/jost.woff2': 'font/woff2', 'fonts/hanken-grotesk.woff2': 'font/woff2',
+    'plaster.webp': 'image/webp', 'brush.webp': 'image/webp', 'light.svg': 'image/svg+xml'
+  })) {
+    app.get('/' + name, (_, reply) => reply.header('Cache-Control', 'public, max-age=86400').type(type).send(file(name)))
+  }
   return app
 }

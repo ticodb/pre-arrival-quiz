@@ -1,4 +1,5 @@
-import { api, button, element, find, showError } from './shared.js'
+import { api, button, element, entry, find, rulesBySection, ruleText, showError } from './shared.js'
+import { symbol } from './symbols.js'
 
 const select = find('select'), login = find('#login'), rebuild = find('#rebuild')
 const send = find('#send'), linkStatus = find('#link-status')
@@ -6,15 +7,43 @@ let hasQuiz = false
 const request = (path, body) => api(path, body ? 'POST' : 'GET', body, sessionStorage.staffToken)
 const building = () => 'buildings/' + select.value
 
-function report(selector, rows, empty, render) {
-  const list = find(selector)
-  list.replaceChildren()
-  if (!rows.length) list.append(element('p', empty))
-  for (const row of rows) {
-    const item = element('article')
-    render(item, row)
-    list.append(item)
+function guestRow(guest) {
+  const sections = rulesBySection(guest.toReview)
+  const row = element(sections.size ? 'summary' : 'div', '', 'row')
+  const status = guest.status[0].toUpperCase() + guest.status.slice(1)
+  const marks = element('span', '', 'marks')
+  if (sections.size) {
+    marks.setAttribute('role', 'img')
+    marks.setAttribute('aria-label', 'Rules to go over: ' + [...sections.keys()].join(', '))
+    for (const section of sections.keys()) marks.append(symbol(section))
   }
+  // Keep the first two of the four saved decimals so 2.9963 never appears as 3.
+  const score = guest.score === null ? 'No score yet' : Number(guest.score.toFixed(4).slice(0, -2)) + ' out of 4'
+  row.append(element('strong', guest.reservation),
+    element(guest.status === 'review at check-in' ? 'strong' : 'span', status, 'status'),
+    marks, element('span', score, 'score'))
+  if (!sections.size) return row
+
+  const details = element('details')
+  details.append(row)
+  for (const [section, rules] of sections) {
+    for (const rule of rules) {
+      const line = element('div')
+      line.append(symbol(section), ruleText(rule))
+      details.append(line)
+    }
+  }
+  return details
+}
+
+function missedQuestion(q) {
+  const row = entry(q.section, q.rules, q.prompt)
+  if (q.mostChosenWrongOption)
+    row.lastChild.append(element('p', 'Most picked wrong answer: ' + q.mostChosenWrongOption.text, 'picked'))
+  const count = element('p', '', 'count')
+  count.append(element('b', `${q.missed} of ${q.asked}`), q.asked === 1 ? 'guest missed this' : 'guests missed this')
+  row.append(count)
+  return row
 }
 
 async function refresh() {
@@ -22,8 +51,8 @@ async function refresh() {
     request(building() + '/quiz'), request(building() + '/results'), request(building() + '/missed-questions')
   ])
   hasQuiz = !!quiz
-  find('#note').hidden = !hasQuiz
-  find('#about').hidden = false
+  find('#about').hidden = !hasQuiz
+  const summary = find('#summary')
   if (quiz) {
     select.selectedOptions[0].textContent = quiz.title
     const built = new Date(quiz.createdAt.replace(' ', 'T') + 'Z')
@@ -31,34 +60,26 @@ async function refresh() {
     const time = built.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     const { llm, rules } = quiz.report.core
     find('#built').textContent = `Quiz built ${date}, ${time}: ${llm} ${llm === 1 ? 'question' : 'questions'} written by AI, ${rules} from the rules text.`
-  } else find('#built').textContent = 'No quiz yet. The first link builds it.'
+    const n = guests.filter(g => g.status === 'review at check-in').length
+    summary.textContent = n === 0 ? 'Nobody needs rules explained right now.'
+      : n === 1 ? '1 guest needs rules explained at check-in.' : n + ' guests need rules explained at check-in.'
+  } else summary.textContent = 'No quiz yet. The first link builds it.'
 
   // Results arrive newest first. A stable sort keeps that order within each status.
   const rank = ['review at check-in', 'in progress', 'not started', 'passed']
   guests.sort((a, b) => rank.indexOf(a.status) - rank.indexOf(b.status))
-  find('#columns').hidden = !guests.length
-  report('#guests', guests, 'No guest links yet. Create the first one above.', (item, guest) => {
-    const review = guest.status === 'review at check-in'
-    const status = element(review ? 'strong' : 'span', guest.status)
-    if (review) status.className = 'miss'
-    if (guest.status === 'passed') status.className = 'success'
-    // Keep the first two of the four saved decimals so 2.9963 never appears as 3.
-    const score = guest.score === null ? 'No score yet' : Number(guest.score.toFixed(4).slice(0, -2)) + ' out of 4'
-    item.append(element('strong', guest.reservation), status, element('span', score))
-    if (guest.toReview.length) {
-      const details = element('details')
-      details.append(element('summary', 'Rules to go over'))
-      for (const rule of new Set(guest.toReview.flatMap(q => q.rules))) details.append(element('blockquote', rule))
-      item.append(details)
-    }
-  })
-  report('#missed', questions, 'No missed answers on first attempts yet.', (item, q) => {
-    const count = `${q.missed} of ${q.asked} ${q.asked === 1 ? 'guest' : 'guests'} missed this`
-    item.append(element('strong', count), element('p', q.prompt))
-    for (const rule of q.rules) item.append(element('blockquote', rule))
-    if (q.mostChosenWrongOption) item.append(element('p', 'Most picked wrong answer: ' + q.mostChosenWrongOption.text))
-  })
-  find('#reports').hidden = false
+  const list = find('#guests'), missed = find('#missed')
+  list.replaceChildren(...guests.map(guestRow))
+  if (!guests.length) list.append(element('p', 'No guest links yet. Create the first one above.'))
+  missed.classList.toggle('plaque', questions.length > 0)
+  missed.replaceChildren(...questions.map(missedQuestion))
+  if (!questions.length) missed.append(element('p', 'No missed answers on first attempts yet.'))
+  find('#reservation').hidden = find('#reports').hidden = false
+}
+
+function clearReports() {
+  find('#summary').textContent = ''
+  find('#reservation').hidden = find('#reports').hidden = find('#about').hidden = true
 }
 
 async function run(message, action, control = select) {
@@ -77,7 +98,7 @@ async function run(message, action, control = select) {
   } catch (error) {
     status.textContent = ''
     if (error.status === 401) {
-      find('#reports').hidden = find('#about').hidden = true
+      clearReports()
       sessionStorage.removeItem('staffToken')
       login.hidden = false
       find('#controls').hidden = true
@@ -114,7 +135,7 @@ login.onsubmit = event => {
   openDesk()
 }
 select.onchange = () => {
-  find('#reports').hidden = find('#about').hidden = true
+  clearReports()
   send.reset()
   run('Loading guest results', refresh)
 }

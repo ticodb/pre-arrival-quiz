@@ -32,6 +32,22 @@ test('staff endpoints require the token and pages set privacy headers', async t 
   assert.equal(result.statusCode, 422)
 })
 
+test('pages can load their local assets under the desk content policy', async t => {
+  const { app } = await setup(t)
+  assert.equal((await app.inject('/desk')).headers['content-security-policy'], "default-src 'self'")
+  for (const [type, files] of Object.entries({
+    'text/javascript': ['guest.js', 'desk.js', 'shared.js', 'symbols.js'],
+    'text/css': ['style.css'], 'font/woff2': ['fonts/jost.woff2', 'fonts/hanken-grotesk.woff2'],
+    'image/webp': ['brush.webp', 'plaster.webp'], 'image/svg+xml': ['light.svg']
+  })) {
+    for (const file of files) {
+      const response = await app.inject('/' + file)
+      assert.equal(response.statusCode, 200, file)
+      assert.equal(response.headers['content-type']?.split(';')[0], type, file)
+    }
+  }
+})
+
 const right = (q: Stored) => q.correct.map(i => 'abcd'[i]!)
 const wrong = (q: Stored) => ['abcd'.split('').find(letter => !right(q).includes(letter))!]
 

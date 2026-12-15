@@ -4,11 +4,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>House rules quiz</title>
 <link rel="stylesheet" href="/style.css">
+<body class="wall">
 <main id="quiz">
-  <header><h1>House rules quiz</h1><p id="intro" role="status">Loading your questions</p></header>
+  <header><strong>House rules quiz</strong><span id="progress"></span></header>
+  <p id="intro" role="status">Loading your questions</p>
   <div id="step"></div>
   <div id="feedback" aria-live="polite"></div>
-  <div id="error" role="alert"></div>
+  <footer>
+    <div id="error" role="alert"></div>
+    <div id="action"></div>
+  </footer>
 </main>
 <script type="module" src="/guest.js"></script>
+</body>
 </html>
