@@ -192,9 +192,12 @@ Every commit names the agent that wrote it.
 | This README said an unsupported question "never reaches a guest". Then a rebuild kept a spare question about using the pool at 7:00 AM. It opens at 8:00. | The review against the brief, on a real AI quiz. | The claim was corrected. The weakness is still there. |
 | "You need to leave at 1:30 PM... How much will it cost?" had "$40 per hour" as the right answer, and no option with the total. Both checks passed it. | Reading the questions the first person to take the quiz got wrong. | The writer is told never to make the guest calculate. |
 | The container image did not build. npm ran a compile step for SQLite that needs Python, although the package ships ready-made binaries. | The first run on GitHub. My machine has Python, so it never failed there. | `.npmrc` skips that step, so nobody needs Python to run `npm ci`. |
+| Change-1: checking for rule changes also rebuilt the quiz. The rebuild used up the free AI limit, so the small check after it failed and guests would have been texted about a rule that was only reworded. The call also took more than five minutes. | A live run with the real model. All 55 tests had passed. | Guests are told first, in their own call. The quiz is rebuilt by a second call. |
 | The first design worked, but it was boring and looked like any AI-made form. | I opened it. | Three new looks as clickable prototypes, then three versions of the best one. Only the pages changed, not the quiz logic. |
 
 **Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass. In the last live run, all 14 AI questions were right when read against the rules, but one was weak: its two right answers said almost the same thing. But earlier runs that day kept the pool question above, and a parking question with a "wrong" option that was arguably true, so one clean run proves little. A person would catch those, which is why approval comes first in NOT BUILT.
+
+For change-1, the meaning check got 42 of 42 planted pairs right (14 pairs, three rounds). In a live run every guest got the right message, or none. But with the free limit used up, the check once waited 92 seconds, and once gave up after two minutes. When it gives up, a reworded rule is sent as a change.
 
 ## TIME SPENT
 
