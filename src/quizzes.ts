@@ -53,7 +53,7 @@ export function publisher(config: Config, db: Db) {
       return { created: false, quiz: { ...quiz, report: { ...quiz.report, source } } }
     }
     const { accepted, ...calls } = await generate(config, page.rules)
-    const bank = [...accepted, ...fallback(page)]
+    const bank = [...accepted, ...fallback(page, accepted)]
     const core = pickQuestions(bank, config.QUIZ_LENGTH)
     if (core.length < 5) throw new AppError(422, 'too_few', 'The rules do not support five distinct questions.')
     const llm = core.filter(q => q.origin === 'llm').length

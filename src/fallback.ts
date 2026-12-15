@@ -37,14 +37,14 @@ function alternatives(value: string, prefix: string) {
   })
 }
 
-export function fallback({ title, rules }: Page) {
+export function fallback({ title, rules }: Page, accepted: Question[] = []) {
   const bank: Question[] = []
   const statements = []
   for (const rule of rules) {
     const facts = factsIn(rule.text)
     for (const sentence of rule.text.split(/(?<=[.!?])\s+/)) {
       // Skip sentences that only make sense after the one before them.
-      if (sentence.length > 220 || sentence.split(/\s+/).length < 6 ||
+      if (sentence.length > 220 || sentence.split(/\s+/).length < 5 ||
         /^(it|this|that|they|the second)\b|before that|it can be|24 hours a day|^Instead,|^After [0-9]/i.test(sentence)) continue
       const value = [money, range, time, quantity].map(pattern => new RegExp(pattern, 'i').exec(sentence)?.[0]).find(Boolean)
       if (!value) continue
@@ -53,7 +53,7 @@ export function fallback({ title, rules }: Page) {
       const section = rule.section
       bank.push(shuffleOptions({
         type: 'single', section, origin: 'rules', risk: riskOf(section, [rule.text]), rules: [rule.text],
-        prompt: `From "${section}": which value completes this rule? "${sentence.replace(value, '____')}"`,
+        prompt: `Complete the rule: "${sentence.replace(value, '____')}"`,
         options: [value, ...wrong] as Options, correct: [0]
       }))
       statements.push({ sentence, changed: sentence.replace(value, wrong[0]!), rule })
@@ -65,7 +65,10 @@ export function fallback({ title, rules }: Page) {
     .filter((s, i, all) => all.findIndex(t => t.rule === s.rule) === i)
   // Four distinct sources for a multiple must still leave room for four singles.
   if (short.length >= 8) {
-    const group = short.slice(0, 4)
+    // The multiple is picked first. Avoid crowding out a checked question on the same rule.
+    const covered = new Set(accepted.flatMap(q => q.rules))
+    const unused = short.filter(s => !covered.has(s.rule.text))
+    const group = (unused.length >= 4 ? unused : short).slice(0, 4)
     const texts = group.map(s => s.rule.text)
     bank.push(shuffleOptions({
       type: 'multiple', origin: 'rules', section: 'House rules', risk: riskOf('House rules', texts), rules: texts,

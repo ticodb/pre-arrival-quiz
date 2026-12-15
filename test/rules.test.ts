@@ -67,6 +67,16 @@ test('individual gates reject unsupported values and invalid choices', () => {
   assert.equal(checkCandidate(null, pine.rules).ok, false)
 })
 
+test('the rules alone give guests the check-in time at both buildings', () => {
+  for (const [page, time] of [[harbor, '4:00 PM'], [pine, '3:00 PM']] as const) {
+    const bank = fallback(page)
+    const checkIn = bank.find(q => q.prompt.includes('Check-in'))!
+    assert.equal(checkIn.options[checkIn.correct[0]!], time)
+    const core = pickQuestions(bank, 6)
+    assert.ok(core.some(q => q === checkIn || q.correct.some(i => q.options[i]!.startsWith('Check-in'))))
+  }
+})
+
 const third = parseRules('# Lodge | Policies\n### Access\n' +
   Array.from({ length: 8 }, (_, i) => `- The room on floor ${i} closes at ${i + 1} PM.`).join('\n'))
 
@@ -77,7 +87,7 @@ for (const page of [harbor, pine, third]) test('deterministic options and distin
   for (const q of bank) {
     assert.equal(new Set(q.options).size, 4)
     for (const [i, value] of q.options.entries()) {
-      const sentence = q.type === 'single' ? q.prompt.split('rule? "')[1]!.slice(0, -1).replace('____', value) : value
+      const sentence = q.type === 'single' ? q.prompt.split('"')[1]!.replace('____', value) : value
       assert.equal(q.rules.some(r => r.includes(sentence)), q.correct.includes(i), sentence)
     }
   }
