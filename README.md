@@ -141,11 +141,12 @@ Every commit names the agent that wrote it.
 | Guest links with tracking parameters failed, because the plan said to validate every input. | Code review. | Extra parameters are ignored. |
 | A guest who started a retake and left hid their first result from the front desk. | Code review. | The first result stays until the retake is finished. |
 | Unexpected server errors were not logged. | Code review. | They are logged, without the guest's private link. |
+| "You need to leave at 1:30 PM... How much will it cost?" had "$40 per hour" as the right answer, and no option with the total. Both checks passed it. | Reading the questions the first person to take the quiz got wrong. | The writer is told never to make the guest calculate. |
 | The container image did not build. npm ran a compile step for SQLite that needs Python, although the package ships ready-made binaries. | The first run on GitHub. My machine has Python, so it never failed there. | `.npmrc` skips that step, so nobody needs Python to run `npm ci`. |
 
-**Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass.
+**Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass. In the last live run, all 15 AI questions had the right answer marked, but a parking question also had a "wrong" option that is arguably true. A person would catch that, which is why approval comes first in NOT BUILT.
 
 ## TIME SPENT
 
-- **AI agents:** a little over 1 hour, from 12:57 to 14:06 on 15 December 2026 (Bogotá time): plan, build, review, live tests, README draft and the GitHub checks.
+- **AI agents:** a little over 1 hour, from 12:57 to 14:07 on 15 December 2026 (Bogotá time): plan, build, review, live tests, README draft and the GitHub checks.
 - **Me:** [TICO: YOUR HOURS HERE BEFORE SENDING]
