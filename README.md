@@ -141,6 +141,7 @@ Every commit names the agent that wrote it.
 | Guest links with tracking parameters failed, because the plan said to validate every input. | Code review. | Extra parameters are ignored. |
 | A guest who started a retake and left hid their first result from the front desk. | Code review. | The first result stays until the retake is finished. |
 | Unexpected server errors were not logged. | Code review. | They are logged, without the guest's private link. |
+| The container image did not build. npm ran a compile step for SQLite that needs Python, although the package ships ready-made binaries. | The first run on GitHub. My machine has Python, so it never failed there. | `.npmrc` skips that step, so nobody needs Python to run `npm ci`. |
 
 **Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass.
 
