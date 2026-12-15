@@ -1,0 +1,72 @@
+[
+  {
+    "before": "Lost key cards cost $25 each.",
+    "after": "Each lost key card costs $25.",
+    "same": true
+  },
+  {
+    "before": "Parties and events are not allowed in any unit or on the roof terrace.",
+    "after": "Parties and events are allowed in any unit or on the roof terrace.",
+    "same": false
+  },
+  {
+    "before": "The pool is closed on Mondays for cleaning.",
+    "after": "Every Monday the pool is closed for cleaning.",
+    "same": true
+  },
+  {
+    "before": "Children under 12 must be with an adult.",
+    "after": "Children under 12 may be with an adult.",
+    "same": false
+  },
+  {
+    "before": "Vehicles taller than 2.0 m do not fit in the garage.",
+    "after": "Vehicles over 2.0 m tall cannot fit in the garage.",
+    "same": true
+  },
+  {
+    "before": "Quiet hours are 10:00 PM to 8:00 AM every day.",
+    "after": "Quiet hours are 8:00 AM to 10:00 PM every day.",
+    "same": false
+  },
+  {
+    "before": "Leave both keys on the kitchen counter and pull the door closed.",
+    "after": "Leave both keys on the kitchen counter or pull the door closed.",
+    "same": false
+  },
+  {
+    "before": "Bags go to the shed by the parking lot, never to the hallway.",
+    "after": "Take bags to the shed beside the parking lot and never leave them in the hallway.",
+    "same": true
+  },
+  {
+    "before": "Normal wear is never charged.",
+    "after": "You will never pay for normal wear.",
+    "same": true
+  },
+  {
+    "before": "Pets are not allowed, except registered service animals with documentation sent before arrival.",
+    "after": "Pets are not allowed, except registered service animals with documentation sent after arrival.",
+    "same": false
+  },
+  {
+    "before": "Two noise complaints in one stay end the stay without a refund.",
+    "after": "After two noise complaints during one stay, the stay ends with no refund.",
+    "same": true
+  },
+  {
+    "before": "Late check-out costs $40 per hour and must be requested before 8:00 PM the night before.",
+    "after": "Late check-out costs $40 per stay and must be requested before 8:00 PM the night before.",
+    "same": false
+  },
+  {
+    "before": "No glass near the pool.",
+    "after": "Glass is forbidden near the pool.",
+    "same": true
+  },
+  {
+    "before": "Lockouts after 11:00 PM cost $80.",
+    "after": "Lockouts before 11:00 PM cost $80.",
+    "same": false
+  }
+]

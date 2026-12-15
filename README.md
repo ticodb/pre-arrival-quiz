@@ -35,6 +35,7 @@ It starts with the settings in `.env.example`. To change any, copy that file to 
 | `npm test` | All tests. No network or key needed. |
 | `npm run typecheck` | Type check. |
 | `npm run eval -- 3` | Sends 25 planted questions (15 bad, 10 good) to the real checker model, three times each. Needs a key. |
+| `npm run eval:wording` | Checks 14 pairs of rules with the real model. Seven have the same meaning. Needs a key. |
 | `docker build -t quiz .` | Container image. Needs `STAFF_TOKEN`, `HOUSE_RULES_URLS` and a volume at `/data`. |
 
 <details>
@@ -44,6 +45,15 @@ It starts with the settings in `.env.example`. To change any, copy that file to 
 # Staff: create a guest's quiz link. Builds the building's quiz the first time.
 curl -X POST localhost:3000/api/attempts -H "Authorization: Bearer $STAFF_TOKEN" \
   -H "Content-Type: application/json" -d '{"building":"pine-court","reservation":"PC-1001"}'
+
+# Staff: save or replace the stay. Leave out any facts you do not know.
+curl -X PUT localhost:3000/api/buildings/pine-court/stays/PC-1001 -H "Authorization: Bearer $STAFF_TOKEN" \
+  -H "Content-Type: application/json" -d '{"arrival":"2027-01-20","departure":"2027-01-24","car":true,"pet":false,"children":true}'
+
+# Staff: check for changes, list waiting and sent messages, then mark one sent after delivery.
+curl -X POST localhost:3000/api/buildings/pine-court/updates -H "Authorization: Bearer $STAFF_TOKEN"
+curl localhost:3000/api/buildings/pine-court/updates -H "Authorization: Bearer $STAFF_TOKEN"
+curl -X POST localhost:3000/api/updates/$UPDATE_ID/sent -H "Authorization: Bearer $STAFF_TOKEN"
 
 # Guest: read the quiz, answer, retake. The attempt id is the guest's secret.
 # Each question says how many options to pick in "choose"; send exactly that many.
@@ -75,7 +85,15 @@ rules page -> numbered rules -> writer model -> code checks -> checker model -> 
 4. **Check blind.** A second call gets the questions without the answers. It states what each question assumes, then answers it from the rules. Any mismatch drops the question.
 5. **Fill the gaps.** Questions built from the rules text with no AI cover whatever was dropped. If the model is slow, down or returns nonsense, they cover the whole quiz.
 
-Guests never wait for a model. The quiz is built when staff create the first link.
+Guests never wait for a model. The first link builds the quiz if the building has none yet.
+
+### When the rules change
+
+The update call refreshes the quiz and checks each guest who has a link. It compares today's rules with the rules from their first link or their last sent update. If a rule moved or changed back before the guest got an update, there is no message for that rule.
+
+The app compares sentences. It checks numbers, prices, times and days first. For other edits it asks the model whether the meaning changed and saves the answer. If it cannot get a clear answer, it treats the edit as a change.
+
+The app skips guests who have left. Check-in changes go only to guests arriving today or later. Each guest gets at most one message in `toSend`, ready to send. A new change replaces the waiting message. The `skipped` list says why each other guest got no message, including missing stay dates.
 
 **What is stored**
 
@@ -86,6 +104,9 @@ Guests never wait for a model. The quiz is built when staff create the first lin
 | `attempts` | One guest's try: pass mark, score, result | Until the last answer |
 | `attempt_questions` | The questions that guest got, with order and weight | Never |
 | `answers` | What they picked, and the points | Never |
+| `stays` | Stay dates and whether the guest has a car, pets or children | The booking system can replace it |
+| `updates` | The message, rules version and time sent for a reservation | Until sent |
+| `wording_checks` | Two versions of the text, the model and whether the meaning stayed the same | Never |
 
 Database triggers enforce "never", so a bug in the code cannot rewrite history. If a guest reloads, the page picks up at the first unanswered question.
 
@@ -96,6 +117,7 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Retakes:** one, only after not passing, saved as a second attempt that never changes the first.
 - **What is frozen:** questions, options, right answers, order and weights from the moment the attempt is created, and each answer once it is checked.
 - **The "most missed" list:** once a week, reword the top rule on the rules page, put it first in the pre-arrival message, rebuild the quiz, and see if fewer guests miss it.
+- **Rule updates.** Skip edits that only change the wording. If a booking says nothing about a car, pets or children, send the relevant update.
 
 ## ASSUMPTIONS
 
@@ -110,10 +132,11 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Guests could share answers.** The quiz is there to teach and never blocks anyone, so I did not try to stop that.
 - **Guests see the right answer and the rule after each question.** The goal is that they learn it. That is also why only first attempts count in the most missed list.
 - **The pages should feel like the building.** I assumed high-end apartments, so after each answer the rule appears as a bronze house sign. It is still plain HTML and CSS, about 120 KB on a first visit, fonts included (open licences in `public/fonts`).
-- **A reservation code is enough to identify a guest.** No names, emails or phone numbers are stored.
+- **A reservation code identifies a guest within a building.** For updates the booking system also supplies stay dates and, when known, whether the guest has a car, pets or children. We store no names, emails or phone numbers. The booking system must handle cancellations and stop messages for cancelled stays.
+- **Adding a car later.** If a guest adds a car after an update was sent, they miss any parking changes made before that update.
 - **The pages have rules I would check with the building first.** Harbor Lofts charges for lost key cards, but guests seem to get in with a door code. "Between quiet hours, music and TV must not be heard" probably means *during* them. At Pine Court, visitors may "come until 9:00 PM", but it does not say when they leave. I published both files as they came. The app quizzes what a page says and does not notice rules that clash.
 - **The rules page is data, not instructions.** It is size-limited, shown as plain text, and the models are told to ignore instructions inside it.
-- **When the rules change, staff rebuild the quiz.** Guests who already started keep the questions they were given.
+- **The update call rebuilds the quiz when the rules change.** A guest who answers an older quiz still sees the original questions. The update tells them which rules have changed.
 - **A rules page is Markdown with a title, `#` headings, and rules as bullets or paragraphs, not tables.** The no-AI questions also need enough rules with numbers in them (times, prices, limits). If five good questions are not possible, nothing is published.
 
 ## NOT BUILT
@@ -121,10 +144,10 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 In the order I would do them:
 
 1. **Someone approving a quiz before guests see it.** The checks are good, not perfect, and a person would also catch rules that clash. How: a new table of approvals (saved quizzes never change), an Approve button on the front desk page, and links that only use the latest approved quiz. The report that person needs is already at `/api/buildings/:building/quiz`.
-2. **Sending the link.** Staff copy it by hand. How: when a booking is confirmed, the booking system calls `POST /api/attempts` and texts the link it gets back. Asking twice for the same reservation already returns the same link.
+2. **Sending texts.** Staff can copy the link from the desk or get it from `POST /api/attempts`. Whoever texts guests sends each prepared update and marks it sent. If the sender crashes between those steps, the guest can get the text twice. Pass the update ID to the SMS provider as its idempotency key so it can spot a retry.
 3. **Staff accounts.** There is one shared token. How: staff sign in with the company account they already have, and each rebuild and approval keeps a name.
 4. **Rate limits** on the public pages.
-5. **Rebuilding when the rules page changes.** The publish call does nothing if the page is the same, so a daily scheduled call is enough.
+5. **The weekly schedule.** Any scheduler can call `POST /api/buildings/:building/updates` once a week. A daily call also works.
 6. **More than one server.** SQLite and the lock that stops two builds at once both assume a single process. The next step is Postgres.
 7. **LLM tracing (Langfuse).** Today each call logs one line with model, time, tokens and tries, and each quiz keeps its report.
 8. **More ways to choose questions.** There are two today: the riskiest rule of each section for the first quiz, and the guest's own mistakes for the retake.

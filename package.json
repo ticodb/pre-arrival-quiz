@@ -10,7 +10,8 @@
     "dev": "node --env-file-if-exists=.env.example --env-file-if-exists=.env --watch src/server.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc",
-    "eval": "node --env-file-if-exists=.env eval/run.ts"
+    "eval": "node --env-file-if-exists=.env eval/run.ts",
+    "eval:wording": "node --env-file-if-exists=.env eval/wording.ts"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",
