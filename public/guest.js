@@ -25,7 +25,7 @@ function show(attempt) {
     const missed = questions.filter(item => item.answer.points < 4).flatMap(item => item.answer.rules)
     if (missed.length) step.append(element('h2', 'Rules to review'))
     for (const rule of new Set(missed)) step.append(element('blockquote', rule))
-    if (canRetake) step.append(button('Try again with new questions', async event => {
+    if (canRetake) step.append(button('Try again', async event => {
       event.currentTarget.disabled = true
       try {
         const next = await api(path + '/retake', 'POST')
@@ -84,7 +84,10 @@ function show(attempt) {
 }
 
 async function load() {
-  try { show(await api(path)) }
-  catch (error) { showError(error, load) }
+  try {
+    const attempt = await api(path)
+    if (attempt.retakeId) return location.replace('/q/' + attempt.retakeId)
+    show(attempt)
+  } catch (error) { showError(error, load) }
 }
 load()

@@ -61,15 +61,19 @@ export function attempts(config: Config, db: Db) {
         q.rules.forEach(r => used.add(r))
       }
     }
-    return [...distinct, ...repeats].slice(0, config.QUIZ_LENGTH).sort((a, b) => a.risk - b.risk)
+    const ranked = [...distinct, ...repeats]
+    const next = ranked.filter(q => !seen.has(q.prompt)).slice(0, config.QUIZ_LENGTH)
+    if (next.length < 5) next.push(...ranked.filter(q => seen.has(q.prompt)).slice(0, 5 - next.length))
+    return next.sort((a, b) => a.risk - b.risk)
   }
 
   function getAttempt(id: string) {
     const { row, items } = load(id)
+    const last = latest.get(row.building, row.reservation)!
+    const retakeId = row.number === 1 && last.number === 2 ? last.id : null
     return {
-      id, building: row.title, number: row.number, score: row.score, passed: row.passed === null ? null : !!row.passed,
-      canRetake: row.passed === 0 && row.number === 1 && latest.get(row.building, row.reservation)!.id === id
-        && nextBank(row, items).length >= 5,
+      id, retakeId, building: row.title, number: row.number, score: row.score, passed: row.passed === null ? null : !!row.passed,
+      canRetake: row.passed === 0 && row.number === 1 && !retakeId && nextBank(row, items).length >= 5,
       questions: items.map(q => ({
         id: q.id, position: q.position, type: q.type, choose: q.correct.length, prompt: q.prompt, section: q.section,
         options: q.options.map((text, i) => ({ id: letters[i], text })),

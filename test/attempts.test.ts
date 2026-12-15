@@ -89,6 +89,7 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
   }
   const failed = await get(url)
   assert.equal(failed.passed, false)
+  assert.equal(failed.retakeId, null)
   assert.ok(failed.score > 0 && failed.score < 3)
   assert.ok(failed.canRetake)
   const { db } = fixture
@@ -104,6 +105,8 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
 
   const retry = (await retake(url)).json()
   assert.equal(retry.number, 2)
+  assert.equal(retry.retakeId, null)
+  assert.deepEqual(await get(url), { ...failed, canRetake: false, retakeId: retry.id })
   assert.equal((await retake(url)).json().id, retry.id)
   assert.equal((await start('A')).json().attemptId, retry.id)
   const abandoned = (await get(base + '/results')).find((r: { reservation: string }) => r.reservation === 'A')
@@ -137,4 +140,30 @@ for (const building of buildings) test('guest journey, retake and analytics: ' +
   assert.equal(top.missRate, 2 / 3)
   assert.deepEqual(top.mostChosenWrongOption, { text: missed.options['abcd'.indexOf(partial[1]!)], count: 2 })
   assert.equal(report.sections.reduce((sum: number, s: { asked: number }) => sum + s.asked, 0), 8)
+})
+
+test('retakes use unseen questions first and repeat only enough to reach five', async t => {
+  const { app } = await setup(t)
+  const building = 'pine-court'
+  const quiz = await app.inject({ method: 'POST', url: '/api/buildings/pine-court/quizzes', headers: staff })
+  const bank: Stored[] = quiz.json().questions
+  const core = bank.filter(q => q.corePosition)
+  const multiple = core.find(q => q.type === 'multiple')!
+  // Getting the multiple right rules out four sources, leaving just four unseen questions.
+  for (const correct of [false, true]) {
+    const start = await app.inject({ method: 'POST', url: '/api/attempts', headers: staff,
+      payload: { building, reservation: String(correct) } })
+    const url = '/api/attempts/' + start.json().attemptId
+    for (const q of core) {
+      const selected = correct && q === multiple ? right(q)
+        : [...'abcd'].filter(letter => !right(q).includes(letter)).slice(0, q.correct.length)
+      await app.inject({ method: 'PUT', url: url + '/answers/' + q.id, payload: { selected } })
+    }
+    const retry = await app.inject({ method: 'POST', url: url + '/retake' })
+    const questions: Stored[] = retry.json().questions.map(({ id }: Stored) => bank.find(q => q.id === id))
+    assert.equal(questions.length, correct ? 5 : 6)
+    assert.equal(questions.filter(q => core.includes(q)).length, correct ? 1 : 0)
+    if (correct) assert.ok(questions.every(q => !q.rules.some(rule => multiple.rules.includes(rule))))
+    assert.deepEqual(questions.map(q => q.risk), questions.map(q => q.risk).sort())
+  }
 })
