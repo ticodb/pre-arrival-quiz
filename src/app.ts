@@ -1,0 +1,93 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import Fastify from 'fastify'
+import { z } from 'zod'
+import { attempts } from './attempts.ts'
+import type { Config } from './config.ts'
+import { AppError, type Db } from './db.ts'
+import { current, publisher, quizView } from './quizzes.ts'
+import { guestResults, missedQuestions } from './reports.ts'
+
+const id = z.strictObject({ id: z.uuid() })
+const building = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+const location = z.strictObject({ building })
+const reservation = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)
+const digest = (text: string) => createHash('sha256').update(text).digest()
+
+export function buildApp({ config, db }: { config: Config, db: Db }) {
+  const app = Fastify({ logger: false, bodyLimit: 8192 })
+  const publishQuiz = publisher(config, db)
+  const { startAttempt, getAttempt, answer, retake } = attempts(config, db)
+  const buildings = [...config.HOUSE_RULES_URLS.keys()]
+  function known(params: unknown) {
+    const name = location.parse(params).building
+    if (!config.HOUSE_RULES_URLS.has(name)) throw new AppError(404, 'unknown_building', 'Building not found.')
+    return name
+  }
+
+  app.addHook('onRequest', async (_, reply) => {
+    reply.headers({ 'Content-Security-Policy': "default-src 'self'", 'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' })
+  })
+  app.addHook('preValidation', async request => {
+    z.strictObject({}).parse(request.query)
+  })
+  app.setNotFoundHandler(() => { throw new AppError(404, 'not_found', 'Page not found.') })
+  app.setErrorHandler((error, _, reply) => {
+    if (error instanceof AppError)
+      return reply.code(error.status).send({ error: { code: error.code, message: error.message } })
+    if (error instanceof z.ZodError)
+      return reply.code(422).send({ error: { code: 'invalid_input', message: 'Check the information you entered.' } })
+    if (error instanceof Error && 'statusCode' in error && Number(error.statusCode) < 500)
+      return reply.code(Number(error.statusCode)).send({ error: { code: 'bad_request', message: 'Invalid request.' } })
+    return reply.code(500).send({ error: { code: 'internal', message: 'We could not process your request.' } })
+  })
+
+  app.get('/healthz', () => ({ ok: true }))
+  app.get('/api/attempts/:id', req => getAttempt(id.parse(req.params).id))
+  app.put('/api/attempts/:id/answers/:questionId', req => {
+    const params = id.extend({ questionId: z.uuid() }).parse(req.params)
+    const body = z.strictObject({ selected: z.array(z.string()) }).parse(req.body)
+    return answer(params.id, params.questionId, body.selected)
+  })
+  app.post('/api/attempts/:id/retake', req => {
+    z.strictObject({}).optional().parse(req.body)
+    return retake(id.parse(req.params).id)
+  })
+
+  app.register(async staff => {
+    const expected = digest('Bearer ' + config.STAFF_TOKEN)
+    staff.addHook('onRequest', async req => {
+      if (!timingSafeEqual(digest(req.headers.authorization ?? ''), expected))
+        throw new AppError(401, 'unauthorized', 'Enter a valid staff token.')
+    })
+    staff.get('/api/buildings', () => buildings.map(slug => ({ slug, title: current(db, slug)?.title ?? slug })))
+    staff.post('/api/buildings/:building/quizzes', async (req, reply) => {
+      const body = z.strictObject({ force: z.boolean().optional() }).optional().parse(req.body)
+      const result = await publishQuiz(known(req.params), body)
+      return reply.code(result.created ? 201 : 200).send(result.quiz)
+    })
+    staff.get('/api/buildings/:building/quiz', req => quizView(db, known(req.params)))
+    staff.get('/api/buildings/:building/results', req => guestResults(db, known(req.params)))
+    staff.get('/api/buildings/:building/missed-questions', req => missedQuestions(db, known(req.params)))
+    staff.post('/api/attempts', async (req, reply) => {
+      const body = location.extend({ reservation }).parse(req.body)
+      const name = known({ building: body.building })
+      if (!current(db, name)) await publishQuiz(name)
+      const attempt = startAttempt(name, body.reservation)
+      return reply.code(attempt.created ? 201 : 200).send({
+        attemptId: attempt.id, url: config.PUBLIC_URL + '/q/' + attempt.id
+      })
+    })
+  })
+
+  const file = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url))
+  app.get('/q/:attemptId', (req, reply) => {
+    z.strictObject({ attemptId: z.uuid() }).parse(req.params)
+    return reply.type('text/html').send(file('guest.html'))
+  })
+  app.get('/desk', (_, reply) => reply.type('text/html').send(file('desk.html')))
+  for (const name of ['guest.js', 'desk.js', 'shared.js', 'style.css'])
+    app.get('/' + name, (_, reply) => reply.type(name.endsWith('css') ? 'text/css' : 'text/javascript').send(file(name)))
+  return app
+}
