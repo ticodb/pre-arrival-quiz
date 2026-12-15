@@ -71,7 +71,7 @@ function show(attempt) {
         if (correct.includes(input.value)) {
           input.parentNode.className = 'right'
           input.nextSibling.append(element('strong', 'Correct answer'))
-        }
+        } else if (input.checked) input.nextSibling.append(element('strong', 'Your answer'))
       }
       check.remove()
       const verdict = element('h2', points === 4 ? "That's right" : points ? 'Partly right' : 'Not quite')

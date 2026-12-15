@@ -39,7 +39,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
 fieldset label { display: flex; gap: 12px; align-items: center; margin-top: 10px; cursor: pointer }
 fieldset input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; padding: 0 }
 fieldset:enabled label:has(:checked), .right { border-color: var(--accent); background: #e4efea }
-.right strong { display: block; font-size: .9rem; color: var(--accent) }
+label strong { display: block; font-size: .9rem }
+.right strong { color: var(--accent) }
 #feedback:not(:empty) { margin-top: 24px }
 form, #controls, #link { display: flex; flex-wrap: wrap; align-items: end; gap: 16px }
 #controls { justify-content: space-between }
@@ -50,6 +51,7 @@ article { border-top: 1px solid var(--line); padding: 16px 0 }
 article:first-child { border: 0 }
 #guests article { display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 6px 16px }
 #guests details { grid-column: 1 / -1 }
+#guests article > :nth-child(2)::first-letter { text-transform: uppercase }
 @media (max-width: 600px) {
   #guests article { grid-template-columns: 1fr }
   form > *, form input, #controls > *, select { width: 100% }

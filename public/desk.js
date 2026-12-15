@@ -20,7 +20,7 @@ async function refresh() {
   const { questions } = await request(building() + '/missed-questions')
   report('#guests', guests, 'No guest links yet. Create the first one below.', (item, guest) => {
     const score = guest.score === null ? 'No score yet' : Number(guest.score.toFixed(2)) + ' out of 4'
-    item.append(element('strong', guest.reservation), element('span', guest.status), element('span', score))
+    item.append(element('strong', guest.reservation), element(guest.status === 'review at check-in' ? 'strong' : 'span', guest.status), element('span', score))
     if (guest.toReview.length) {
       const details = element('details')
       details.append(element('summary', 'Rules to go over'))

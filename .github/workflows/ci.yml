@@ -12,3 +12,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: docker build -t pre-arrival-quiz .
+      - run: |
+          docker run -d --name quiz -p 3000:3000 -e STAFF_TOKEN=ci -e HOUSE_RULES_URLS=example=https://example.com/rules.md pre-arrival-quiz
+          curl --fail --silent --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/healthz
