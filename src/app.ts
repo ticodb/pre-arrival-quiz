@@ -89,11 +89,7 @@ export function buildApp({ config, db }: { config: Config, db: Db }) {
         .run(name, params.reservation, arrival, departure, car, pet, children)
       return { reservation: params.reservation, arrival, departure }
     })
-    staff.post('/api/buildings/:building/updates', async req => {
-      const name = known(req.params)
-      await publishQuiz(name)
-      return messages.prepare(name)
-    })
+    staff.post('/api/buildings/:building/updates', req => messages.prepare(known(req.params)))
     staff.get('/api/buildings/:building/updates', req => messages.list(known(req.params)))
     staff.post('/api/updates/:id/sent', req => messages.markSent(id.parse(req.params).id))
     staff.post('/api/attempts', async (req, reply) => {

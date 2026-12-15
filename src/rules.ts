@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { AppError, type Db } from './db.ts'
+
 export type Rule = { id: string, section: string, text: string }
 export type Page = { title: string, rules: Rule[] }
 
@@ -44,4 +47,23 @@ export function parseRules(markdown: string): Page {
   flush()
   if (!title || rules.length < 5) throw new Error('House rules need a title and at least five rules under headings.')
   return { title, rules }
+}
+
+export function version(url: string, markdown: string) {
+  return { ...parseRules(markdown), url, markdown, hash: createHash('sha256').update(markdown).digest('hex') }
+}
+
+export async function loadRules(url: string) {
+  try {
+    return version(url, await fetchRules(url))
+  } catch (error) {
+    throw new AppError(502, 'rules_unavailable', error instanceof Error ? error.message : 'Could not load house rules.')
+  }
+}
+
+export function saveVersion(db: Db, building: string, page: ReturnType<typeof version>) {
+  db.prepare(`INSERT INTO rules_versions(building,source_url,sha256,title,markdown)
+    VALUES(?,?,?,?,?) ON CONFLICT(building,sha256) DO NOTHING`).run(building, page.url, page.hash, page.title, page.markdown)
+  return db.prepare<[string, string], { id: number }>('SELECT id FROM rules_versions WHERE building=? AND sha256=?')
+    .get(building, page.hash)!.id
 }

@@ -50,8 +50,11 @@ curl -X POST localhost:3000/api/attempts -H "Authorization: Bearer $STAFF_TOKEN"
 curl -X PUT localhost:3000/api/buildings/pine-court/stays/PC-1001 -H "Authorization: Bearer $STAFF_TOKEN" \
   -H "Content-Type: application/json" -d '{"arrival":"2027-01-20","departure":"2027-01-24","car":true,"pet":false,"children":true}'
 
-# Staff: check for changes, list waiting and sent messages, then mark one sent after delivery.
+# Staff: check for changes first, then rebuild the quiz if the page changed.
 curl -X POST localhost:3000/api/buildings/pine-court/updates -H "Authorization: Bearer $STAFF_TOKEN"
+curl -X POST localhost:3000/api/buildings/pine-court/quizzes -H "Authorization: Bearer $STAFF_TOKEN"
+
+# Staff: list waiting and sent messages, then mark one sent after delivery.
 curl localhost:3000/api/buildings/pine-court/updates -H "Authorization: Bearer $STAFF_TOKEN"
 curl -X POST localhost:3000/api/updates/$UPDATE_ID/sent -H "Authorization: Bearer $STAFF_TOKEN"
 
@@ -62,7 +65,7 @@ curl -X PUT localhost:3000/api/attempts/$ATTEMPT/answers/$QUESTION \
   -H "Content-Type: application/json" -d '{"selected":["a"]}'
 curl -X POST localhost:3000/api/attempts/$ATTEMPT/retake
 
-# Staff: results, most missed, current quiz with its generation report, rebuild.
+# Staff: results, most missed, current quiz with its generation report, force a rebuild.
 curl localhost:3000/api/buildings/pine-court/results -H "Authorization: Bearer $STAFF_TOKEN"
 curl localhost:3000/api/buildings/pine-court/missed-questions -H "Authorization: Bearer $STAFF_TOKEN"
 curl localhost:3000/api/buildings/pine-court/quiz -H "Authorization: Bearer $STAFF_TOKEN"
@@ -79,7 +82,7 @@ rules page -> numbered rules -> writer model -> code checks -> checker model -> 
                            \-> questions built from the text, no AI -----------/
 ```
 
-1. **Read.** The page is split into numbered rules. If it is down, the last good copy is used. If there is no copy yet, staff get a clear error.
+1. **Read.** The page is split into numbered rules. If the page is down, a rebuild uses the rules from the last published quiz. If there is no quiz yet, staff get a clear error.
 2. **Write.** A model writes 8 questions and cites rule numbers for each one.
 3. **Check in code.** Right shape, real rule numbers, 4 different options, and every time, price or number in a right answer must appear in the cited rules.
 4. **Check blind.** A second call gets the questions without the answers. It states what each question assumes, then answers it from the rules. Any mismatch drops the question.
@@ -89,7 +92,9 @@ Guests never wait for a model. The first link builds the quiz if the building ha
 
 ### When the rules change
 
-The update call refreshes the quiz and checks each guest who has a link. It compares today's rules with the rules from their first link or their last sent update. If a rule moved or changed back before the guest got an update, there is no message for that rule.
+The update call needs a live Markdown page with a title and at least five rules under headings. If it cannot read one, it returns 502 `rules_unavailable`. Waiting messages stay as they are. Try again later.
+
+For each guest with a link, the app compares today's rules with the rules from their first quiz or their last sent update. If a rule moved or changed back before the guest got an update, there is no message for that rule.
 
 The app compares sentences. It checks numbers, prices, times and days first. For other edits it asks the model whether the meaning changed and saves the answer. If it cannot get a clear answer, it treats the edit as a change.
 
@@ -117,7 +122,7 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Retakes:** one, only after not passing, saved as a second attempt that never changes the first.
 - **What is frozen:** questions, options, right answers, order and weights from the moment the attempt is created, and each answer once it is checked.
 - **The "most missed" list:** once a week, reword the top rule on the rules page, put it first in the pre-arrival message, rebuild the quiz, and see if fewer guests miss it.
-- **A rule changes after the guest got the pre-arrival message:** the guest gets one update, only if the change affects their stay. A new wording with the same meaning sends nothing. If the booking does not say whether they have a car, pets or children, they get it, because one extra text costs less than a tow or a fee. Nobody approves it first: code copies the building's own text, and no AI writes to the guest.
+- **A rule changes after the guest got the pre-arrival message:** the guest gets one update, only if the change affects their stay. If the model confirms that only the wording changed, the guest gets no message. If the booking does not say whether they have a car, pets or children, they get it, because one extra text costs less than a tow or a fee. Nobody approves it first: code copies the building's own text, and no AI writes to the guest.
 
 ## ASSUMPTIONS
 
@@ -138,8 +143,8 @@ Database triggers enforce "never", so a bug in the code cannot rewrite history. 
 - **Adding a car later.** If a guest adds a car after an update was sent, they miss any parking changes made before that update.
 - **The pages have rules I would check with the building first.** Harbor Lofts charges for lost key cards, but guests seem to get in with a door code. "Between quiet hours, music and TV must not be heard" probably means *during* them. At Pine Court, visitors may "come until 9:00 PM", but it does not say when they leave. I published both files as they came. The app quizzes what a page says and does not notice rules that clash.
 - **The rules page is data, not instructions.** It is size-limited, shown as plain text, and the models are told to ignore instructions inside it.
-- **The update call rebuilds the quiz when the rules change.** A guest who answers an older quiz still sees the original questions. The update tells them which rules have changed.
-- **A rules page is Markdown with a title, `#` headings, and rules as bullets or paragraphs, not tables.** The no-AI questions also need enough rules with numbers in them (times, prices, limits). If five good questions are not possible, nothing is published.
+- **Guest updates and quiz rebuilds are separate.** Guests can get an update even if the rules cannot support five questions. Existing links keep their original questions. A guest who gets the old quiz between the two calls gets any changes that affect them on the next run.
+- **A rules page is Markdown with a title, `#` headings, and rules as bullets or paragraphs, not tables.** The no-AI questions also need enough rules with numbers in them (times, prices, limits). If five good questions are not possible, no new quiz is published.
 
 ## NOT BUILT
 
@@ -149,8 +154,8 @@ In the order I would do them:
 2. **Sending texts.** Staff can copy the link from the desk or get it from `POST /api/attempts`. Whoever texts guests sends each prepared update and marks it sent. If the sender crashes between those steps, the guest can get the text twice. Pass the update ID to the SMS provider as its idempotency key so it can spot a retry.
 3. **Staff accounts.** There is one shared token. How: staff sign in with the company account they already have, and each rebuild and approval keeps a name.
 4. **Rate limits** on the public pages.
-5. **The weekly schedule.** Any scheduler can call `POST /api/buildings/:building/updates` once a week. A daily call also works.
-6. **More than one server.** SQLite and the lock that stops two builds at once both assume a single process. The next step is Postgres.
+5. **The weekly schedule.** Once a week per building, call `POST /api/buildings/:building/updates`, then `POST /api/buildings/:building/quizzes`. The wording check goes first because a quiz rebuild can use up the model's free allowance.
+6. **More than one server.** SQLite and the queues for quiz builds and updates assume a single process. The next step is Postgres.
 7. **LLM tracing (Langfuse).** Today each call logs one line with model, time, tokens and tries, and each quiz keeps its report.
 8. **More ways to choose questions.** There are two today: the riskiest rule of each section for the first quiz, and the guest's own mistakes for the retake.
 9. **Other languages, and a policy for deleting old data.**
@@ -158,6 +163,8 @@ In the order I would do them:
 **What I would not call production-ready:** items 1 to 4. The scoring, the stored history and the fallback are built to last.
 
 **Comparing after a rebuild takes a person.** The most missed list follows questions, not rules, so after a rebuild the old questions stay on the list, marked "in an earlier quiz", and staff compare old and new by hand.
+
+**A broken rules page.** If the building saves a broken page that still parses, guests are told the missing rules are gone. If more than half the rules change at once, I would pause the run for a person to check the page.
 
 **Known limit:** without an AI key there are few spare questions, mostly in Pine Court. Of the 57 ways to not pass there, 3 leave too few for a retake, so the front desk goes over the rules instead. Another 23 repeat a question the guest already saw.
 

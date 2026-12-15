@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test, { type TestContext } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { setup, staff } from './fixture.ts'
 
 const building = 'harbor-lofts', base = '/api/buildings/' + building
@@ -27,13 +28,14 @@ async function desk(t: TestContext, model = false) {
     await link(reservation)
     await stay(reservation, details)
   }
-  function run(markdown?: string) {
+  const publish = (status = 201) => request('POST', base + '/quizzes', undefined, status)
+  function run(markdown?: string, status = 200) {
     if (markdown) fixture.state.pages.set(building, markdown)
-    return request('POST', base + '/updates')
+    return request('POST', base + '/updates', undefined, status)
   }
   const list = () => request('GET', base + '/updates')
   const sent = (id: string, status = 200) => request('POST', '/api/updates/' + id + '/sent', undefined, status)
-  return { fixture, state: fixture.state, link, stay, book, run, list, sent }
+  return { fixture, state: fixture.state, link, stay, book, publish, run, list, sent }
 }
 
 test('parking goes to drivers and unknowns, with reasons for everyone skipped', async t => {
@@ -92,9 +94,10 @@ test('a reversal cancels a waiting change but corrects a sent change', async t =
 })
 
 test('two weeks of changes replace the waiting message and each guest starts at their own quiz', async t => {
-  const { book, run, list, sent } = await desk(t)
+  const { book, run, publish, list, sent } = await desk(t)
   await book('A')
   const first = (await run(higher)).toSend[0]
+  await publish()
   await book('B')
   const { toSend } = await run(higher.replace('$25** each', '$30** each'))
   assert.equal(toSend.length, 2)
@@ -119,11 +122,55 @@ test('check-in matters through arrival day, even if the stay has already started
   assert.match(toSend[0].message, /Check-in opens at 5:00 PM/)
 })
 
-test('an offline rules page keeps the last good copy', async t => {
+test('a link made between the update and the rebuild gets the change on the next run', async t => {
+  const { book, run, publish } = await desk(t)
+  await publish()
+  await run(higher)
+  await book('A')
+  await publish()
+  await book('B')
+  const { toSend, skipped } = await run()
+  assert.equal(toSend.length, 1)
+  assert.equal(toSend[0].reservation, 'A')
+  assert.match(toSend[0].message, /\$22/)
+  assert.deepEqual(skipped, [skip('B', 'Nothing changed')])
+})
+
+test('a page that cannot supply five questions still tells guests what changed', async t => {
+  const { book, state, run, publish } = await desk(t)
+  await book('A')
+  state.rules = 'few'
+  assert.equal((await publish(422)).error.code, 'too_few')
+  const { toSend } = await run()
+  assert.equal(toSend.length, 1)
+  assert.match(toSend[0].message, /New: No smoking\./)
+})
+
+for (const [mode, message] of [
+  ['offline', 'House rules returned HTTP 503'],
+  ['html', 'The house rules look like HTML. Use the raw URL.'],
+  ['live', 'House rules need a title and at least five rules under headings.']
+] as const) test('an unreadable page leaves waiting messages alone: ' + message, async t => {
+  const { fixture, book, state, run, list } = await desk(t)
+  await book('A')
+  const { toSend } = await run(higher)
+  assert.ok(toSend[0].id)
+  const versions = fixture.db.prepare('SELECT id FROM rules_versions')
+  const before = versions.all()
+  state.rules = mode
+  const { error } = await run('# Test\n## Here\n' + '- No smoking.\n'.repeat(4), 502)
+  assert.deepEqual(error, { code: 'rules_unavailable', message })
+  assert.deepEqual(versions.all(), before)
+  assert.deepEqual(await list(), { toSend, sent: [] })
+})
+
+test('a failed update lets the next run fetch the page again', async t => {
   const { book, state, run } = await desk(t)
   await book('A')
-  state.rules = 'offline'
-  assert.deepEqual(await run(higher), { toSend: [], skipped: [skip('A', 'Nothing changed')] })
+  state.rules = 'fail once'
+  const [failed, next] = await Promise.all([run(higher, 502), run()])
+  assert.equal(failed.error.code, 'rules_unavailable')
+  assert.match(next.toSend[0].message, /\$22/)
 })
 
 test('existing links work when an old database gains the three tables and staff add dates later', async t => {
@@ -148,16 +195,18 @@ test('all four routes require staff and stays accept only real dates in order an
   assert.deepEqual(fixture.db.prepare('SELECT pet,children,car FROM stays').get(), { pet: 1, children: 0, car: null })
 })
 
-test('one cached verdict covers two guests and later runs without another model call', async t => {
+test('updates only call the wording model, once for two guests and later runs', async t => {
   const { fixture, state, book, run } = await desk(t, true)
   await book('A')
   await book('B')
+  state.calls.length = 0
   state.wording = async () => [same]
   const [result, simultaneous] = await Promise.all([run(reworded), run(reworded)])
   assert.deepEqual(simultaneous, result)
   assert.deepEqual(result, { toSend: [], skipped: ['A', 'B'].map(r => skip(r, 'Only the wording changed')) })
   await fixture.reopen()
   assert.deepEqual(await run(), result)
+  assert.equal(state.calls.length, 1)
   assert.deepEqual(state.wordingCalls, [{ model: 'checker', pairs: [{ index: 0,
     before: 'Lost key cards cost $25 each.', after: 'The fee for a lost key card is $25 each.' }] }])
   for (const sql of ['UPDATE wording_checks SET same=0', 'DELETE FROM wording_checks',
@@ -166,12 +215,11 @@ test('one cached verdict covers two guests and later runs without another model 
 })
 
 test('a batch across quiz versions keeps each valid verdict and retries only the malformed one', async t => {
-  const { book, state, run, fixture } = await desk(t, true)
+  const { book, state, run, publish } = await desk(t, true)
   await book('A')
   const changed = original.replace('Parties and events are not allowed', 'Parties and events are allowed')
   state.pages.set(building, changed)
-  const publish = await fixture.app.inject({ method: 'POST', url: base + '/quizzes', headers: staff })
-  assert.equal(publish.statusCode, 201)
+  await publish()
   await book('B')
   state.wording = async () => [{ ...same, same: false, difference: 'Parties allowed' }, { index: 1, same: true }]
   const { toSend } = await run(changed.replace('Lost key cards cost', 'The fee for a lost key card is'))
@@ -229,17 +277,31 @@ test('an update marked sent during a wording check changes the baseline for the 
   assert.doesNotMatch(next.message, /Parking/)
 })
 
-test('a slow wording check cannot replace a newer update', async t => {
+test('overlapping runs fetch in order and leave one message per guest from the newest page', async t => {
   const { state, book, run, list } = await desk(t, true)
   await book('A')
+  await book('B')
+  const checking = Promise.withResolvers<void>(), finish = Promise.withResolvers<void>()
   state.wording = async () => {
-    await run(higher)
+    checking.resolve()
+    await finish.promise
     return [{ ...same, same: false, difference: 'Parties allowed' }]
   }
-  const slow = await run(original.replace('Parties and events are not allowed', 'Parties and events are allowed'))
-  assert.deepEqual(slow.toSend, [])
+  const slow = run(original.replace('Parties and events are not allowed', 'Parties and events are allowed'))
+  await Promise.race([checking.promise, slow])
+  const fetch = t.mock.method(globalThis, 'fetch')
+  const next = run(higher)
+  await setImmediate()
+  const during = fetch.mock.callCount()
+  finish.resolve()
+  const [first, latest] = await Promise.all([slow, next])
+  assert.equal(during, 0)
+  assert.match(first.toSend[0].message, /Parties and events are allowed/)
   const { toSend } = await list()
-  assert.equal(toSend.length, 1)
-  assert.match(toSend[0].message, /\$22/)
-  assert.doesNotMatch(toSend[0].message, /Parties/)
+  assert.deepEqual(toSend, latest.toSend)
+  assert.deepEqual(toSend.map((u: { reservation: string }) => u.reservation).sort(), ['A', 'B'])
+  for (const update of toSend) {
+    assert.match(update.message, /\$22/)
+    assert.doesNotMatch(update.message, /Parties/)
+  }
 })

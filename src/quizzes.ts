@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto'
 import type { Config } from './config.ts'
 import { AppError, type Db } from './db.ts'
 import { fallback } from './fallback.ts'
 import { generate } from './generate.ts'
 import { pickQuestions, type Question } from './questions.ts'
-import { fetchRules, parseRules } from './rules.ts'
+import { loadRules, saveVersion, version } from './rules.ts'
 
 export type Stored = Question & { id: string, corePosition: number | null }
 type Row = Omit<Stored, 'options' | 'correct' | 'rules'> & { options_json: string, correct_json: string, rules_json: string }
@@ -34,21 +33,18 @@ export function quizView(db: Db, building: string) {
 export function publisher(config: Config, db: Db) {
   async function run(building: string, force: boolean) {
     const url = config.HOUSE_RULES_URLS.get(building)!
-    let source = 'live', markdown, page
+    let source = 'live', page
     try {
-      markdown = await fetchRules(url)
-      page = parseRules(markdown)
+      page = await loadRules(url)
     } catch (error) {
+      if (!(error instanceof AppError)) throw error
       const stored = db.prepare<[string], { markdown: string }>(`SELECT v.markdown FROM quizzes q
         JOIN rules_versions v ON v.id=q.rules_version_id WHERE q.building=? ORDER BY q.rowid DESC LIMIT 1`).get(building)
-      const message = error instanceof Error ? error.message : 'Could not load house rules.'
-      if (!stored) throw new AppError(502, 'rules_unavailable', message)
-      source = 'last good copy: ' + message
-      markdown = stored.markdown
-      page = parseRules(markdown)
+      if (!stored) throw error
+      source = 'last good copy: ' + error.message
+      page = version(url, stored.markdown)
     }
-    const hash = createHash('sha256').update(markdown).digest('hex')
-    if (!force && current(db, building)?.sha256 === hash) {
+    if (!force && current(db, building)?.sha256 === page.hash) {
       const quiz = quizView(db, building)!
       return { created: false, quiz: { ...quiz, report: { ...quiz.report, source } } }
     }
@@ -59,12 +55,10 @@ export function publisher(config: Config, db: Db) {
     const llm = core.filter(q => q.origin === 'llm').length
     const report = { source, ...calls, accepted: accepted.length, core: { llm, rules: core.length - llm } }
     db.transaction(() => {
-      db.prepare(`INSERT INTO rules_versions(building,source_url,sha256,title,markdown)
-        VALUES(?,?,?,?,?) ON CONFLICT(building,sha256) DO NOTHING`).run(building, url, hash, page.title, markdown)
+      const rulesId = saveVersion(db, building, page)
       const id = crypto.randomUUID()
-      db.prepare(`INSERT INTO quizzes(id,building,rules_version_id,length,report_json)
-        SELECT ?,building,id,?,? FROM rules_versions WHERE building=? AND sha256=?`)
-        .run(id, core.length, JSON.stringify(report), building, hash)
+      db.prepare('INSERT INTO quizzes(id,building,rules_version_id,length,report_json) VALUES(?,?,?,?,?)')
+        .run(id, building, rulesId, core.length, JSON.stringify(report))
       const insert = db.prepare('INSERT INTO questions VALUES(?,?,?,?,?,?,?,?,?,?,?)')
       for (const q of bank) insert.run(crypto.randomUUID(), id, core.indexOf(q) + 1 || null, q.type,
         q.prompt, JSON.stringify(q.options), JSON.stringify(q.correct), q.section, JSON.stringify(q.rules), q.risk, q.origin)
