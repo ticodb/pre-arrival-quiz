@@ -165,4 +165,4 @@ Every commit names the agent that wrote it.
 ## TIME SPENT
 
 - **AI agents:** about 3 hours on the clock, from 12:57 to 15:50 on 15 December 2026 (Bogotá time). The first two went to the plan, build, live tests, two reviews and their fixes. The last one went to redesigning the pages.
-- **Me:** [TICO: YOUR HOURS HERE BEFORE SENDING]
+- **Me:** about 3 hours: decisions, choosing the design, and review.
