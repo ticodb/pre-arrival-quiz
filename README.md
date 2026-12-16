@@ -195,6 +195,7 @@ Every commit names the agent that wrote it.
 | "You need to leave at 1:30 PM... How much will it cost?" had "$40 per hour" as the right answer, and no option with the total. Both checks passed it. | Reading the questions the first person to take the quiz got wrong. | The writer is told never to make the guest calculate. |
 | The container image did not build. npm ran a compile step for SQLite that needs Python, although the package ships ready-made binaries. | The first run on GitHub. My machine has Python, so it never failed there. | `.npmrc` skips that step, so nobody needs Python to run `npm ci`. |
 | Change-1: checking for rule changes also rebuilt the quiz. The rebuild used up the free AI limit, so the small check after it failed and guests would have been texted about a rule that was only reworded. The call also took more than five minutes. | A live run with the real model. All 55 tests had passed. | Guests are told first, in their own call. The quiz is rebuilt by a second call. |
+| Change-1 worked, but only as text in a terminal. The front desk had no way to see or use it. | I asked how anyone was supposed to check it. | A "Rule updates" section on the front desk page, from a clickable mock-up. |
 | The first design worked, but it was boring and looked like any AI-made form. | I opened it. | Three new looks as clickable prototypes, then three versions of the best one. Only the pages changed, not the quiz logic. |
 
 **Limits of these numbers:** the planted set is 25 questions written with AI, and one of them shaped the prompt. It is a regression test, not proof that no bad question can pass. In the last live run, all 14 AI questions were right when read against the rules, but one was weak: its two right answers said almost the same thing. But earlier runs that day kept the pool question above, and a parking question with a "wrong" option that was arguably true, so one clean run proves little. A person would catch those, which is why approval comes first in NOT BUILT.
@@ -205,4 +206,4 @@ For change-1, the meaning check got 42 of 42 planted pairs right (14 pairs, thre
 
 - **AI agents:** about 3 hours on the clock, from 12:57 to 15:50 on 15 December 2026 (Bogotá time), plus a last check and small fixes that evening. The first two went to the plan, build, live tests, two reviews and their fixes. The last one went to redesigning the pages.
 - **Me:** about 3 hours, during those same hours: decisions, choosing the design, and review.
-- **Change-1:** agents, about 50 minutes that evening. Me, about 30 minutes: deciding who gets an update and when, and trying it out.
+- **Change-1:** agents, a little over an hour that evening. Me, about 30 minutes: deciding who gets an update and when, and trying it out.
